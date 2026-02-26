@@ -1,0 +1,3941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>底部固定 · 真实物理（质量/摩擦力/重力/时间缩放）</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      background: linear-gradient(145deg, #d9e2e9 0%, #eef3f7 100%);
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      padding: 16px;
+    }
+
+    .card {
+      max-width: 960px;
+      width: 100%;
+      background: rgba(255,255,255,0.75);
+      backdrop-filter: blur(4px);
+      border-radius: 40px;
+      box-shadow: 0 25px 45px -18px #1f3a4b, 0 6px 12px -6px rgba(0,20,30,0.3);
+      padding: 30px 28px 38px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.7);
+    }
+
+    .image-wrapper {
+      background: #e3ecf3;
+      border-radius: 32px;
+      padding: 22px 22px 18px;
+      box-shadow: inset 0 2px 8px rgba(30, 50, 70, 0.1), 0 12px 22px -14px #1e3b4e;
+      margin-bottom: 28px;
+      position: relative;
+      min-height: 400px; /* 设置最小高度，确保有足够空间显示图片 */
+    }
+
+    #imageContainer {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    
+    .clickable-img {
+      position: absolute;
+      border-radius: 24px;
+      transition: all 0.2s ease;
+      max-width: 200px;
+      height: auto;
+      cursor: pointer;
+      display: block;
+      border: none;
+      transition: box-shadow 0.2s ease;
+      transform-origin: center center;
+      /* 合并transform属性，启用硬件加速 */
+      transform: scaleX(1) scaleY(1) translateZ(0);
+      -webkit-transform: scaleX(1) scaleY(1) translateZ(0);
+      will-change: transform;
+      backface-visibility: hidden;
+      perspective: 1000px;
+      transform-style: preserve-3d;
+    }
+
+    .clickable-img:hover {
+      box-shadow: 0 24px 34px -16px #07212e;
+    }
+
+    .control-panel {
+      background: #d9e4ed70;
+      backdrop-filter: blur(4px);
+      border-radius: 48px;
+      padding: 20px 24px;
+      text-align: left;
+      border: 1px solid #ffffffa0;
+      box-shadow: 0 8px 20px -14px #102e3c;
+    }
+
+    .control-panel h3 {
+      margin: 0 0 16px 6px;
+      font-weight: 500;
+      font-size: 1.1rem;
+      letter-spacing: 0.5px;
+      color: #113946;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slider-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px 18px;
+      justify-content: space-between;
+    }
+
+    .slider-item {
+      flex: 1 1 160px;
+      min-width: 150px;
+    }
+
+    .slider-item label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      color: #1b4b5e;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    input[type=range] {
+      width: 100%;
+      height: 6px;
+      background: #cbdae6;
+      border-radius: 12px;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      background: #1a4b61;
+      border-radius: 50%;
+      box-shadow: 0 2px 8px #0d2f40;
+      cursor: pointer;
+      border: 2px solid white;
+      transition: 0.08s;
+    }
+
+    input[type=range]:disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .value-badge {
+      background: #1d4e64;
+      color: white;
+      padding: 2px 10px;
+      border-radius: 32px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    .special-controls {
+      margin-top: 20px;
+      padding: 12px 16px;
+      background: #eaf1f8;
+      border-radius: 40px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 20px 28px;
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+      color: #1b4b5e;
+    }
+
+    .checkbox-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #1a4b61;
+      cursor: pointer;
+    }
+
+    .mode-badge {
+      background: #1d4e64;
+      color: white;
+      padding: 6px 16px;
+      border-radius: 40px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-left: auto;
+    }
+
+    .note {
+      margin-top: 20px;
+      background: #ecf5fa;
+      border-radius: 36px;
+      padding: 14px 20px;
+      font-size: 0.9rem;
+      color: #124c63;
+      border-left: 5px solid #2c748b;
+    }
+
+    .note strong {
+      color: #033b4a;
+    }
+
+    /* 音频设置相关 */
+    .audio-settings-btn {
+      padding: 8px 16px;
+      background: #1a4b61;
+      color: white;
+      border: none;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s ease;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .audio-settings-btn:hover {
+      background: #2c748b;
+    }
+    .audio-settings-window {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+    .audio-settings-window.visible {
+      display: flex;
+    }
+    .audio-settings-content {
+      background: white;
+      border-radius: 24px;
+      padding: 24px;
+      width: 90%;
+      max-width: 400px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      border: 1px solid #e3ecf3;
+    }
+    .audio-settings-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e3ecf3;
+    }
+    .audio-settings-header h4 {
+      margin: 0;
+      color: #113946;
+      font-size: 1.1rem;
+    }
+    .close-btn {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: #e3ecf3;
+      color: #113946;
+      border-radius: 50%;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+    .close-btn:hover {
+      background: #cbdae6;
+      transform: rotate(90deg);
+    }
+    .audio-setting-item {
+      margin-bottom: 16px;
+    }
+    .audio-setting-item label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 500;
+      color: #1b4b5e;
+      font-size: 0.9rem;
+    }
+    .audio-setting-item select,
+    .audio-setting-item input[type="range"] {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #cbdae6;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: white;
+    }
+    .audio-setting-item input[type="range"] {
+      padding: 0;
+      height: 6px;
+      background: #cbdae6;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .audio-setting-item input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      background: #1a4b61;
+      border-radius: 50%;
+      box-shadow: 0 2px 8px #0d2f40;
+      cursor: pointer;
+      border: 2px solid white;
+      transition: 0.08s;
+    }
+    .test-audio-btn {
+      width: 100%;
+      padding: 10px;
+      background: #2c748b;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .test-audio-btn:hover {
+      background: #1a4b61;
+    }
+    
+    /* 旋转按钮样式 */
+    .rotation-btn {
+      padding: 6px 12px;
+      background: #1a4b61;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .rotation-btn:hover {
+      background: #2c748b;
+    }
+    
+    /* 预设按钮样式 */
+    .preset-btn {
+      padding: 6px 12px;
+      background: #1a4b61;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    /* 移除:hover伪类的颜色变化效果 */
+    
+    /* 保存锚点按钮样式 */
+    .save-anchor-btn {
+      padding: 8px 16px;
+      background: #2c748b;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .save-anchor-btn:hover {
+      background: #1a4b61;
+    }
+    
+    /* Emoji分类按钮样式 */
+    .emoji-category-btn {
+      padding: 6px 12px;
+      background: #e3ecf3;
+      color: #1b4b5e;
+      border: none;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .emoji-category-btn:hover {
+      background: #cbdae6;
+    }
+    .emoji-category-btn.active {
+      background: #1a4b61;
+      color: white;
+    }
+    
+    /* Emoji项样式 */
+    .emoji-item {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+    .emoji-item:hover {
+      background: #e3ecf3;
+      transform: scale(1.1);
+    }
+    .emoji-item.selected {
+      background: #1a4b61;
+      color: white;
+      transform: scale(1.1);
+    }
+    
+
+
+    /* 编程模式相关 */
+    .programming-mode-row {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(27, 75, 94, 0.15);
+    }
+    .programming-panel {
+      display: none;
+      margin-top: 18px;
+      padding: 18px;
+      background: linear-gradient(135deg, #e8f4fc 0%, #f0f8ff 100%);
+      border-radius: 24px;
+      border: 1px solid rgba(26, 75, 97, 0.2);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+    }
+    .programming-panel.visible {
+      display: block;
+    }
+    .programming-panel h4 {
+      margin: 0 0 14px 0;
+      font-size: 0.95rem;
+      color: #113946;
+      font-weight: 600;
+    }
+    .param-blocks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .param-block {
+      background: white;
+      border-radius: 12px;
+      padding: 10px 14px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      min-width: 100px;
+    }
+    .param-block:hover {
+      border-color: #2c748b;
+      box-shadow: 0 4px 12px rgba(44, 116, 139, 0.2);
+    }
+    .param-block.selected {
+      border-color: #1a4b61;
+      background: #eaf6fa;
+      box-shadow: 0 4px 12px rgba(26, 75, 97, 0.25);
+    }
+    .param-block.multi-selected {
+      border-color: #2c748b;
+      background: #d8ebf2;
+      box-shadow: 0 4px 12px rgba(44, 116, 139, 0.3);
+    }
+    .param-block.multi-selected::after {
+      content: '✓';
+      position: absolute;
+      top: 4px;
+      right: 8px;
+      color: #1a4b61;
+      font-weight: bold;
+      font-size: 12px;
+    }
+    .param-block .param-name {
+      font-weight: 500;
+      color: #1b4b5e;
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+    }
+    .param-block .param-rule {
+      font-size: 0.75rem;
+      color: #2c748b;
+      margin-top: 6px;
+    }
+    .rule-editor {
+      margin-top: 16px;
+      padding: 14px;
+      background: white;
+      border-radius: 16px;
+      border: 2px solid #1a4b61;
+      display: none;
+    }
+    .rule-editor.visible {
+      display: block;
+    }
+    .rule-editor h5 {
+      margin: 0 0 12px 0;
+      font-size: 0.9rem;
+      color: #113946;
+    }
+    .rule-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .rule-row label {
+      font-size: 0.85rem;
+      color: #1b4b5e;
+      min-width: 70px;
+    }
+    .rule-row select {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #cbdae6;
+      font-size: 0.85rem;
+      background: white;
+    }
+    .num-input-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #eaf1f8;
+      border-radius: 10px;
+      padding: 2px 4px;
+    }
+    .num-input-group button {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: #1a4b61;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      line-height: 1;
+      transition: background 0.15s;
+    }
+    .num-input-group button:hover {
+      background: #2c748b;
+    }
+    .num-input-group input {
+      width: 64px;
+      min-width: 64px;
+      padding: 6px 10px;
+      border: 1px solid #cbdae6;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      text-align: center;
+      -moz-appearance: textfield;
+    }
+    .num-input-group input::-webkit-outer-spin-button,
+    .num-input-group input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      appearance: none;
+      margin: 0;
+    }
+    .rule-editor .unit-hint {
+      font-size: 0.75rem;
+      color: #6b8a99;
+      margin-left: 4px;
+    }
+    .rule-extra-input {
+      width: 56px;
+      padding: 4px 8px;
+      border: 1px solid #cbdae6;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      text-align: center;
+    }
+    .rule-extra-input.inline-num {
+      width: 48px;
+      display: inline;
+    }
+    .revert-unified-section {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #f5fafd;
+      border-radius: 10px;
+    }
+    .revert-unified-desc {
+      margin: 0;
+      font-size: 0.85rem;
+      color: #1b4b5e;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+    <!-- 图片预设管理 -->
+    <div style="margin-bottom: 20px;">
+      <h3 style="margin: 0 0 12px 0; font-weight: 500; font-size: 1.1rem; color: #113946;">📁 图片预设管理</h3>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+        <button type="button" id="addImageBtn" class="audio-settings-btn" style="background: #2c748b;">➕ 添加新图片到窗口</button>
+        <div id="presetSelector" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+        <button type="button" id="deleteImageBtn" class="audio-settings-btn" style="background: #8b2c2c;">🗑️ 删除所选图片</button>
+        <button type="button" id="copyImageBtn" class="audio-settings-btn" style="background: #2c8b4a;">📋 复制所选图片</button>
+      </div>
+
+      <div id="presetInfo" style="font-size: 0.9rem; color: #1b4b5e; margin-bottom: 8px;">当前选中：默认预设</div>
+    </div>
+    
+    <div class="image-wrapper" id="imageContainer">
+      <img src="1/1.avif" alt="clickable" class="clickable-img" data-index="0" style="position: absolute; left: 100px; top: 50px;">
+    </div>
+    <audio id="clickSound" preload="auto" src="1/2.mp3">
+     </audio>
+
+  <div class="control-panel">
+    <h3>
+      <span>🔧 真实物理模拟 · 质量/摩擦力/时间缩放/弹性强度</span>
+    </h3>
+    <div class="slider-grid">
+      <!-- 基础参数（两种模式共用） -->
+      <div class="slider-item" data-param-id="pressX">
+        <label>🔽 按下宽度 <span id="pressXVal" class="value-badge">1.10</span></label>
+        <input type="range" id="pressX" min="0.1" max="2.0" step="0.01" value="1.10">
+      </div>
+      <div class="slider-item" data-param-id="pressY">
+        <label>🔽 按下高度 <span id="pressYVal" class="value-badge">0.90</span></label>
+        <input type="range" id="pressY" min="0.1" max="2.0" step="0.01" value="0.90">
+      </div>
+      <div class="slider-item" data-param-id="stretchX">
+        <label>📌 回弹宽度 <span id="stretchXVal" class="value-badge">0.95</span></label>
+        <input type="range" id="stretchX" min="0.1" max="2.0" step="0.01" value="0.95">
+      </div>
+      <div class="slider-item" data-param-id="stretchY">
+        <label>📌 回弹高度 <span id="stretchYVal" class="value-badge">1.05</span></label>
+        <input type="range" id="stretchY" min="0.1" max="2.0" step="0.01" value="1.05">
+      </div>
+      <div class="slider-item" data-param-id="pressDur">
+        <label>⏱️ 按下时长(ms) <span id="pressDurVal" class="value-badge">100</span></label>
+        <input type="range" id="pressDur" min="10" max="1000" step="10" value="100">
+      </div>
+      <div class="slider-item" data-param-id="releaseDur">
+        <label>⏱️ 释放总时长(ms) <span id="releaseDurVal" class="value-badge">600</span></label>
+        <input type="range" id="releaseDur" min="10" max="2000" step="10" value="600">
+      </div>
+      <div class="slider-item" data-param-id="stretchDuration">
+        <label>⚙️ 拉伸阶段时长 <span id="stretchDurationVal" class="value-badge">100</span>ms</label>
+        <input type="range" id="stretchDuration" min="10" max="2000" step="10" value="100">
+      </div>
+      <!-- 弹性强度（两种模式均使用：物理模式作为刚度，固定时长模式作为频率） -->
+      <div class="slider-item" data-param-id="elasticIntensity">
+        <label>💥 弹性强度 <span id="elasticIntensityVal" class="value-badge">10.00</span></label>
+        <input type="range" id="elasticIntensity" min="0.1" max="10.0" step="0.05" value="10.00">
+      </div>
+      <!-- 摩擦力（物理模式专用，范围 0~1） -->
+      <div class="slider-item" data-param-id="friction">
+        <label>🧪 摩擦力 <span id="frictionVal" class="value-badge">1.00</span></label>
+        <input type="range" id="friction" min="0.0" max="1.0" step="0.01" value="1.00">
+      </div>
+
+      <!-- 质量（物理模式专用，范围 0~1） -->
+      <div class="slider-item" data-param-id="mass">
+        <label>⚖️ 质量 <span id="massVal" class="value-badge">0.21</span></label>
+        <input type="range" id="mass" min="0.0" max="1.0" step="0.01" value="0.21">
+      </div>
+      <!-- 时间缩放（物理模式专用，范围 0.1~10） -->
+      <div class="slider-item" data-param-id="timeScale">
+        <label>⏳ 时间缩放 <span id="timeScaleVal" class="value-badge">7.10</span></label>
+        <input type="range" id="timeScale" min="0.1" max="10.0" step="0.05" value="7.10">
+      </div>
+      <!-- 音频速度调节 -->
+      <div class="slider-item" data-param-id="audioSpeed">
+        <label>⏱️ 音频速度 <span id="audioSpeedVal" class="value-badge">1.0000</span>x</label>
+        <input type="range" id="audioSpeed" min="0.1" max="5.0" step="0.01" value="1.0">
+        <label style="display: flex; align-items: center; gap: 8px; margin-top: 8px;">
+          <input type="checkbox" id="preservePitchToggle">
+          🎵 保持音调
+        </label>
+      </div>
+
+    </div>
+
+    <div class="special-controls">
+      <div class="checkbox-item">
+        <input type="checkbox" id="customReleaseCheckbox"> <!-- 默认未选中 = 物理模式 -->
+        <label for="customReleaseCheckbox">自定义释放总时长</label>
+      </div>
+      <div class="checkbox-item">
+        <input type="checkbox" id="imagePositionToggle">
+        <label for="imagePositionToggle">自定义图片位置</label>
+      </div>
+      <button type="button" id="audioSettingsBtn" class="audio-settings-btn">🎵 音频设置</button>
+      <button type="button" id="imageSettingsBtn" class="audio-settings-btn">🖼️ 图片设置</button>
+      <button type="button" id="clickSettingsBtn" class="audio-settings-btn">🖱️ 点击设置</button>
+      <button type="button" id="customAdjustBtn" class="audio-settings-btn">⚙️ 调节大小</button>
+      <button type="button" id="emojiImportBtn" class="audio-settings-btn">😊 Emoji导入</button>
+      <div class="mode-badge" id="modeIndicator">
+        当前模式: 物理模拟
+      </div>
+      <div class="programming-mode-row checkbox-item">
+        <input type="checkbox" id="programmingModeCheckbox">
+        <label for="programmingModeCheckbox">🔧 编程模式</label>
+      </div>
+    </div>
+
+    <!-- 音频设置窗口 -->
+    <div class="audio-settings-window" id="audioSettingsWindow">
+      <div class="audio-settings-content">
+        <div class="audio-settings-header">
+          <h4>🎵 音频设置</h4>
+          <button type="button" id="closeAudioSettingsBtn" class="close-btn">&times;</button>
+        </div>
+        <div class="audio-settings-body">
+          <div class="audio-setting-item">
+            <label>音频文件</label>
+            <select id="audioFileSelect">
+              <option value="1/2.mp3">2.mp3</option>
+              <option value="1/2 (1).WAV">2 (1).WAV</option>
+              <option value="1/2 (2).WAV">2 (2).WAV</option>
+              <option value="1/2 (3).WAV">2 (3).WAV</option>
+            </select>
+          </div>
+          <div class="audio-setting-item">
+            <label>自定义音频</label>
+            <input type="file" id="customAudioInput" accept="audio/*">
+          </div>
+          <div class="audio-setting-item">
+            <label>音量 <span id="volumeValue">50</span>%</label>
+            <input type="range" id="volumeSlider" min="0" max="100" value="50">
+          </div>
+          <div class="audio-setting-item">
+            <label>播放模式</label>
+            <select id="playModeSelect">
+              <option value="click">点击时播放</option>
+              <option value="press">按下时播放</option>
+              <option value="release">释放时播放</option>
+            </select>
+          </div>
+          <div class="audio-setting-item">
+            <label style="display: block; margin-bottom: 8px;">音频播放模式</label>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <label style="display: flex; align-items: center; gap: 8px;">
+                <input type="radio" name="playbackMode" value="switch" id="audioSwitchRadio" checked>
+                音频切换模式（打断重放）
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px;">
+                <input type="radio" name="playbackMode" value="overlay" id="audioOverlayRadio">
+                音频叠加重复播放（同步叠加）
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px;">
+                <input type="radio" name="playbackMode" value="sequential" id="audioSequentialRadio">
+                单次播放锁定（播放完才可再次播放）
+              </label>
+            </div>
+            <p style="margin: 8px 0 0 0; font-size: 0.8rem; color: #6b8a99;">选择一种音频播放模式：切换播放会停止当前音频并开始新的，叠加播放允许多个音频同时播放，顺序播放需要等待当前音频结束后才能开始新的。</p>
+          </div>
+          <div class="audio-setting-item">
+            <button type="button" id="testAudioBtn" class="test-audio-btn">测试播放</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 点击设置窗口 -->
+    <div class="audio-settings-window" id="clickSettingsWindow">
+      <div class="audio-settings-content">
+        <div class="audio-settings-header">
+          <h4>🖱️ 点击设置</h4>
+          <button type="button" id="closeClickSettingsBtn" class="close-btn">&times;</button>
+        </div>
+        <div class="audio-settings-body">
+          <div class="audio-setting-item">
+            <label style="display: flex; align-items: center; gap: 8px;">
+              <input type="checkbox" id="preClickToggle">
+              预点击开关（回弹触发模式）
+            </label>
+            <p style="margin: 8px 0 0 0; font-size: 0.8rem; color: #6b8a99;">开启后，当按钮处于回弹恢复过程中，再次点击不会立即触发，需等待回弹完成后执行。</p>
+          </div>
+
+          <div class="audio-setting-item">
+            <label style="display: flex; align-items: center; gap: 8px;">
+              <input type="checkbox" id="pressAutoTriggerToggle">
+              按下自动触发
+            </label>
+            <p style="margin: 8px 0 0 0; font-size: 0.8rem; color: #6b8a99;">开启后，长按达到设定的按下时长后，自动触发拉伸动画。</p>
+          </div>
+          <div class="audio-setting-item">
+            <label style="display: flex; align-items: center; gap: 8px;">
+              <input type="checkbox" id="audioCompleteClickToggle">
+              音频播放，完成之后才能进行点击
+            </label>
+            <p style="margin: 8px 0 0 0; font-size: 0.8rem; color: #6b8a99;">开启后，必须等待当前音频播放完毕，才能再次点击触发新的音频播放。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 图片设置窗口 -->
+    <div class="audio-settings-window" id="imageSettingsWindow">
+      <div class="audio-settings-content">
+        <div class="audio-settings-header">
+          <h4>🖼️ 图片设置</h4>
+          <button type="button" id="closeImageSettingsBtn" class="close-btn">&times;</button>
+        </div>
+        <div class="audio-settings-body">
+          <div class="audio-setting-item">
+            <label>图片文件</label>
+            <select id="imageFileSelect">
+              <option value="1/1.avif">1.avif</option>
+            </select>
+          </div>
+          <div class="audio-setting-item">
+            <label>自定义图片</label>
+            <input type="file" id="customImageInput" accept="image/*">
+          </div>
+          <div class="audio-setting-item">
+            <label>图片宽度 <span id="imageWidthValue">1.00</span></label>
+            <input type="range" id="imageWidthSlider" min="0.1" max="2" step="0.01" value="1.0">
+          </div>
+          <div class="audio-setting-item">
+            <label>图片高度 <span id="imageHeightValue">1.00</span></label>
+            <input type="range" id="imageHeightSlider" min="0.1" max="2" step="0.01" value="1.0">
+          </div>
+          <div class="audio-setting-item">
+            <label style="display: flex; align-items: center; gap: 8px;">
+              <input type="checkbox" id="imageStandardizeToggle">
+              标准化（保持宽高一致）
+            </label>
+            <p style="margin: 8px 0 0 0; font-size: 0.8rem; color: #6b8a99;">开启后，图片的宽度和高度将保持一致。</p>
+          </div>
+          <div class="audio-setting-item">
+            <label>旋转角度 <span id="imageRotationValue">0</span>°</label>
+            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+              <button type="button" class="rotation-btn" data-angle="90">90°</button>
+              <button type="button" class="rotation-btn" data-angle="180">180°</button>
+              <button type="button" class="rotation-btn" data-angle="270">270°</button>
+              <input type="number" id="customRotationInput" min="0" max="360" value="0" style="width: 80px; padding: 4px 8px; border: 1px solid #cbdae6; border-radius: 6px; font-size: 0.9rem;">
+            </div>
+            <div style="display: flex; gap: 16px; margin-top: 10px;">
+              <label style="display: flex; align-items: center; gap: 8px;">
+                <input type="checkbox" id="imageFlipVerticalToggle">
+                上下颠倒
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px;">
+                <input type="checkbox" id="imageFlipHorizontalToggle">
+                镜像旋转
+              </label>
+            </div>
+          </div>
+          <div class="audio-setting-item">
+            <!-- 自定义锚点设置 -->
+            <div style="margin-top: 12px;">
+              <label style="display: flex; align-items: center; gap: 8px;">
+                <input type="checkbox" id="customAnchorToggle">
+                显示锚点
+              </label>
+              <p style="margin: 8px 0 0 0; font-size: 0.8rem; color: #6b8a99;">勾选后可显示并调整变换锚点，默认位于图片中心。</p>
+              
+              <!-- 锚点预设位置 -->
+              <div style="margin-top: 12px; display: flex; flex-wrap: gap; gap: 8px;">
+                <button type="button" class="preset-btn" data-preset="top">上边</button>
+                <button type="button" class="preset-btn" data-preset="bottom">下边</button>
+                <button type="button" class="preset-btn" data-preset="left">左侧</button>
+                <button type="button" class="preset-btn" data-preset="right">右侧</button>
+                <button type="button" class="preset-btn" data-preset="center">中心</button>
+              </div>
+              
+              <!-- 保存锚点按钮 -->
+              <div style="margin-top: 12px;">
+                <button type="button" id="saveAnchorBtn" class="save-anchor-btn">保存锚点</button>
+                <p style="margin: 8px 0 0 0; font-size: 0.8rem; color: #6b8a99;">点击后保存当前锚点设置，并自动关闭「显示锚点」复选框。</p>
+              </div>
+            </div>
+          </div>
+          <div class="audio-setting-item">
+            <label>边框样式</label>
+            <select id="imageBorderSelect">
+              <option value="none">无边框</option>
+              <option value="solid">实线边框</option>
+              <option value="dashed">虚线边框</option>
+            </select>
+          </div>
+          <div class="audio-setting-item">
+            <label style="display: flex; align-items: center; gap: 8px;">
+              <input type="checkbox" id="imageShadowToggle">
+              启用阴影效果
+            </label>
+            <p style="margin: 8px 0 0 0; font-size: 0.8rem; color: #6b8a99;">为图片添加阴影效果，增强视觉层次感。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Emoji导入窗口 -->
+    <div class="audio-settings-window" id="emojiImportWindow">
+      <div class="audio-settings-content" style="max-width: 500px;">
+        <div class="audio-settings-header">
+          <h4>😊 Emoji导入</h4>
+          <button type="button" id="closeEmojiImportBtn" class="close-btn">&times;</button>
+        </div>
+        <div class="audio-settings-body">
+          <div style="margin-bottom: 16px;">
+            <div style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+              <button type="button" class="emoji-category-btn" data-category="all">全部</button>
+              <button type="button" class="emoji-category-btn" data-category="face">表情</button>
+              <button type="button" class="emoji-category-btn" data-category="hand">手势</button>
+              <button type="button" class="emoji-category-btn" data-category="heart">爱心</button>
+              <button type="button" class="emoji-category-btn" data-category="food">食物</button>
+              <button type="button" class="emoji-category-btn" data-category="animal">动物</button>
+              <button type="button" class="emoji-category-btn" data-category="object">物品</button>
+            </div>
+            <div id="emojiGrid" style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; max-height: 300px; overflow-y: auto; padding: 12px; background: #f8fafc; border-radius: 12px;"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid #e3ecf3;">
+            <div style="font-size: 0.9rem; color: #1b4b5e;">已选择: <span id="selectedEmojiCount">0</span> 个</div>
+            <button type="button" id="importEmojiBtn" class="test-audio-btn" disabled>导入</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="programming-panel" id="programmingPanel">
+      <h4>📋 可视化规则配置 · 点选参数设置交互逻辑</h4>
+      <p style="margin:0 0 12px 0;font-size:0.8rem;color:#6b8a99;">点选下方参数块进行配置，保存后每次点击图片会触发所有已配置规则（如自动增减）。</p>
+      <div class="param-blocks" id="paramBlocks"></div>
+      <div class="rule-editor" id="ruleEditor">
+        <h5>编辑规则：<span id="editingParamName"></span></h5>
+        <p style="margin:0 0 10px 0;font-size:0.8rem;color:#6b8a99;">触发条件：每点击一次图片</p>
+        <div class="rule-row">
+          <label>动作</label>
+          <select id="ruleAction">
+            <option value="add">增加</option>
+            <option value="sub">减少</option>
+            <option value="set">设为</option>
+          </select>
+          <span class="num-input-group">
+            <input type="text" id="ruleVal" inputmode="decimal" value="0.1">
+          </span>
+          <span class="unit-hint" id="ruleUnitHint"></span>
+        </div>
+        <div class="rule-row">
+          <label>回归模式</label>
+          <select id="ruleRevertMode">
+            <option value="release">释放时回归</option>
+            <option value="idle">无操作回归（1秒倒计时）</option>
+          </select>
+        </div>
+        <div class="revert-unified-section" id="revertReleaseSection">
+          <p class="revert-unified-desc">点击触发后，先等待 <input type="text" id="ruleRevertDelay" class="rule-extra-input inline-num" inputmode="numeric" placeholder="0"> ms 延迟时间，再在 <input type="text" id="ruleRevertDuration" class="rule-extra-input inline-num" inputmode="numeric" placeholder="1000"> ms 内完成回归并恢复至基准值。</p>
+        </div>
+        <div class="revert-unified-section" id="revertIdleSection" style="display:none;">
+          <p class="revert-unified-desc">每次点击后启动 <input type="text" id="ruleIdleTimeout" class="rule-extra-input inline-num" inputmode="numeric" placeholder="1000"> ms 倒计时；无操作时在 <input type="text" id="ruleIdleDuration" class="rule-extra-input inline-num" inputmode="numeric" placeholder="100"> ms 内回归至基准值；回归过程中点击会中断回归并重新执行动作、重启倒计时。</p>
+        </div>
+        <div class="rule-row">
+          <button type="button" id="ruleSaveBtn" style="padding:8px 16px;background:#1a4b61;color:white;border:none;border-radius:8px;cursor:pointer;font-size:0.85rem;">保存规则</button>
+          <button type="button" id="ruleClearBtn" style="padding:8px 16px;background:#6b8a99;color:white;border:none;border-radius:8px;cursor:pointer;font-size:0.85rem;margin-left:8px;">清除规则</button>
+        </div>
+      </div>
+    </div>
+
+
+  </div>
+</div>
+
+<script>
+  (function() {
+
+    // 预设管理
+    let presets = [];
+    let currentPresetIndex = 0;
+    let lastClickedPresetIndex = -1;
+    
+    // 预设数据结构
+    function createPreset(name, imageFile, audioFile) {
+      return {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        name: name,
+        imageFile: imageFile,
+        audioFile: audioFile,
+        params: {
+          pressTargetX: 1.10,
+          pressTargetY: 0.90,
+          stretchX: 0.95,
+          stretchY: 1.05,
+          pressDuration: 100,
+          manualReleaseDuration: 600,
+          stretchDuration: 100,
+          elasticIntensity: 10.00,
+          friction: 1.00,
+          mass: 0.21,
+          timeScale: 7.10,
+          audioSpeed: 1.0,
+          preservePitch: false,
+          customReleaseEnabled: false
+        },
+        imageSettings: {
+          imageFile: imageFile,
+          imageWidth: 1.0,
+          imageHeight: 1.0,
+          standardize: false,
+          borderStyle: 'none',
+          shadowEnabled: false,
+          rotation: 0,
+          flipVertical: false,
+          flipHorizontal: false,
+          customPosition: false,
+          positionX: 0,
+          positionY: 0,
+          showAnchor: false,
+          useCustomAnchor: true,
+          anchorX: 0.5,
+          anchorY: 1.0
+        },
+        audioSettings: {
+          volume: 0.5,
+          playMode: 'click',
+          audioFile: audioFile,
+          playbackMode: 'overlay'
+        },
+        programmingRules: {},  // 每个预设的编程规则
+        paramOriginalValues: {},  // 每个预设的基准值
+        animationState: {
+          scaleX: 1.0,
+          scaleY: 1.0,
+          velocityX: 0.0,
+          velocityY: 0.0,
+          rafId: null,
+          animType: null,
+          startTime: 0,
+          startScaleX: 1.0,
+          startScaleY: 1.0,
+          isPressed: false,
+          releasePhase: null,
+          stretchEndTime: 0,
+          isRebounding: false
+        }
+      };
+    }
+    
+    // 初始化默认预设
+    presets.push(createPreset('默认预设', '1/1.avif', '1/2.mp3'));
+
+    // 基础参数
+    let pressTargetX = presets[currentPresetIndex].params.pressTargetX;
+    let pressTargetY = presets[currentPresetIndex].params.pressTargetY;
+    let stretchX = presets[currentPresetIndex].params.stretchX;
+    let stretchY = presets[currentPresetIndex].params.stretchY;
+    const normalX = 1.0;
+    const normalY = 1.0;
+
+    let pressDuration = presets[currentPresetIndex].params.pressDuration;
+    let manualReleaseDuration = presets[currentPresetIndex].params.manualReleaseDuration;
+    let stretchDuration = presets[currentPresetIndex].params.stretchDuration;      // 拉伸阶段时长 (ms)
+    let elasticIntensity = presets[currentPresetIndex].params.elasticIntensity;   // 物理模式: 刚度k, 固定时长: 频率系数
+
+    // 物理模式专用参数 (重力已移除)
+    let friction = presets[currentPresetIndex].params.friction;            // 阻尼系数 c (0~1)
+    let mass = presets[currentPresetIndex].params.mass;                // 质量 m (0~1)
+    let timeScale = presets[currentPresetIndex].params.timeScale;           // 时间缩放 (0.1~10)
+    let audioSpeed = presets[currentPresetIndex].params.audioSpeed;           // 音频速度
+    let preservePitch = presets[currentPresetIndex].params.preservePitch;        // 保持音调
+    
+    // 点击设置相关变量
+    let preClickEnabled = false;     // 预点击开关（回弹触发模式）
+    let audioCompleteClickEnabled = false; // 音频播放完成后才能点击开关
+    let pressAutoTriggerEnabled = true; // 按下自动触发开关
+    let pendingClick = false;         // 待处理的点击
+
+    let customReleaseEnabled = presets[currentPresetIndex].params.customReleaseEnabled; // 默认物理模式
+
+    const BASE_STRETCH_DURATION = 500; // 拉伸阶段基准时长 (ms)
+    const FIXED_SMOOTH = 2.0;           // 固定时长模式下的固定衰减系数（替代顺滑度）
+
+    // 滑块绑定
+    const pressXSlider = document.getElementById('pressX');
+    const pressYSlider = document.getElementById('pressY');
+    const stretchXSlider = document.getElementById('stretchX');
+    const stretchYSlider = document.getElementById('stretchY');
+    const pressDurSlider = document.getElementById('pressDur');
+    const releaseDurSlider = document.getElementById('releaseDur');
+    const stretchDurationSlider = document.getElementById('stretchDuration');
+    const elasticIntensitySlider = document.getElementById('elasticIntensity');
+    const frictionSlider = document.getElementById('friction');
+    const massSlider = document.getElementById('mass');
+    const timeScaleSlider = document.getElementById('timeScale');
+    const audioSpeedSlider = document.getElementById('audioSpeed');
+    const preservePitchToggle = document.getElementById('preservePitchToggle');
+
+    const customCheckbox = document.getElementById('customReleaseCheckbox');
+    const modeIndicator = document.getElementById('modeIndicator');
+
+    // 显示值span
+    const pressXVal = document.getElementById('pressXVal');
+    const pressYVal = document.getElementById('pressYVal');
+    const stretchXVal = document.getElementById('stretchXVal');
+    const stretchYVal = document.getElementById('stretchYVal');
+    const pressDurVal = document.getElementById('pressDurVal');
+    const releaseDurVal = document.getElementById('releaseDurVal');
+    const elasticIntensityVal = document.getElementById('elasticIntensityVal');
+    const frictionVal = document.getElementById('frictionVal');
+    const massVal = document.getElementById('massVal');
+    const timeScaleVal = document.getElementById('timeScaleVal');
+    const audioSpeedVal = document.getElementById('audioSpeedVal');
+
+    function updateParams() {
+      pressTargetX = parseFloat(pressXSlider.value);
+      pressTargetY = parseFloat(pressYSlider.value);
+      stretchX = parseFloat(stretchXSlider.value);
+      stretchY = parseFloat(stretchYSlider.value);
+      pressDuration = parseInt(pressDurSlider.value, 10);
+      manualReleaseDuration = parseInt(releaseDurSlider.value, 10);
+      stretchDuration = parseInt(stretchDurationSlider.value, 10);
+      elasticIntensity = parseFloat(elasticIntensitySlider.value);
+      friction = parseFloat(frictionSlider.value);
+      mass = parseFloat(massSlider.value);
+      timeScale = parseFloat(timeScaleSlider.value);
+      audioSpeed = parseFloat(audioSpeedSlider.value);
+      preservePitch = preservePitchToggle.checked;
+      customReleaseEnabled = customCheckbox.checked;
+
+      // 保存到当前预设
+      presets[currentPresetIndex].params = {
+        pressTargetX,
+        pressTargetY,
+        stretchX,
+        stretchY,
+        pressDuration,
+        manualReleaseDuration,
+        stretchDuration,
+        elasticIntensity,
+        friction,
+        mass,
+        timeScale,
+        audioSpeed,
+        preservePitch,
+        customReleaseEnabled
+      };
+
+      pressXVal.textContent = pressTargetX.toFixed(2);
+      pressYVal.textContent = pressTargetY.toFixed(2);
+      stretchXVal.textContent = stretchX.toFixed(2);
+      stretchYVal.textContent = stretchY.toFixed(2);
+      pressDurVal.textContent = pressDuration;
+      releaseDurVal.textContent = manualReleaseDuration;
+      document.getElementById('stretchDurationVal').textContent = stretchDuration;
+      elasticIntensityVal.textContent = elasticIntensity.toFixed(2);
+      frictionVal.textContent = friction.toFixed(2);
+      massVal.textContent = mass.toFixed(2);
+      timeScaleVal.textContent = timeScale.toFixed(2);
+      audioSpeedVal.textContent = audioSpeed.toFixed(4);
+
+      // 互斥控制
+      releaseDurSlider.disabled = !customReleaseEnabled;
+      // 物理参数滑块（摩擦力、质量、时间缩放）仅在非自定义时可用
+      frictionSlider.disabled = customReleaseEnabled;
+      massSlider.disabled = customReleaseEnabled;
+      timeScaleSlider.disabled = customReleaseEnabled;
+      // 弹性强度滑块两种模式都可用，不禁用
+      modeIndicator.textContent = customReleaseEnabled ? '当前模式: 固定时长' : '当前模式: 物理模拟';
+    }
+
+    customCheckbox.addEventListener('change', function() {
+      customReleaseEnabled = this.checked;
+      updateParams();
+    });
+    
+    preservePitchToggle.addEventListener('change', function() {
+      preservePitch = this.checked;
+      updateParams();
+    });
+    
+    // 渲染预设选择器
+    function renderPresetSelector() {
+      const presetSelector = document.getElementById('presetSelector');
+      presetSelector.innerHTML = '';
+      
+      presets.forEach((preset, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-btn';
+        if (index === currentPresetIndex) {
+          btn.style.background = '#2c748b';
+        }
+        btn.textContent = preset.name;
+        btn.addEventListener('click', () => {
+          // 只有当切换到不同预设时才触发 Q 弹动画
+          if (index !== lastClickedPresetIndex) {
+            switchPreset(index);
+            // 模拟点击当前图片
+            const currentImage = document.querySelector(`.clickable-img[data-index="${index}"]`);
+            if (currentImage) {
+              // 创建模拟点击事件
+              const clickEvent = new MouseEvent('mousedown', {
+                bubbles: true,
+                cancelable: true,
+                view: window
+              });
+              currentImage.dispatchEvent(clickEvent);
+              
+              // 模拟释放事件
+              setTimeout(() => {
+                const releaseEvent = new MouseEvent('mouseup', {
+                  bubbles: true,
+                  cancelable: true,
+                  view: window
+                });
+                currentImage.dispatchEvent(releaseEvent);
+              }, 100);
+            }
+            // 更新上一次点击的预设索引
+            lastClickedPresetIndex = index;
+          } else {
+            // 如果点击的是同一个预设，只切换预设但不触发动画
+            switchPreset(index);
+          }
+        });
+        presetSelector.appendChild(btn);
+      });
+    }
+    
+    // 切换预设
+    function switchPreset(index) {
+      // 取消当前预设的自定义图片位置功能，但保留其位置数据
+      if (currentPresetIndex !== undefined && currentPresetIndex < presets.length) {
+        presets[currentPresetIndex].imageSettings.customPosition = false;
+        // 不再重置位置数据，保留原有位置
+      }
+      
+      currentPresetIndex = index;
+      const preset = presets[index];
+      
+      // 更新参数
+      pressTargetX = preset.params.pressTargetX;
+      pressTargetY = preset.params.pressTargetY;
+      stretchX = preset.params.stretchX;
+      stretchY = preset.params.stretchY;
+      pressDuration = preset.params.pressDuration;
+      manualReleaseDuration = preset.params.manualReleaseDuration;
+      stretchDuration = preset.params.stretchDuration;
+      elasticIntensity = preset.params.elasticIntensity;
+      friction = preset.params.friction;
+      mass = preset.params.mass;
+      timeScale = preset.params.timeScale;
+      audioSpeed = preset.params.audioSpeed;
+      preservePitch = preset.params.preservePitch;
+      customReleaseEnabled = preset.params.customReleaseEnabled;
+      
+      // 更新滑块
+      pressXSlider.value = pressTargetX;
+      pressYSlider.value = pressTargetY;
+      stretchXSlider.value = stretchX;
+      stretchYSlider.value = stretchY;
+      pressDurSlider.value = pressDuration;
+      releaseDurSlider.value = manualReleaseDuration;
+      stretchDurationSlider.value = stretchDuration;
+      elasticIntensitySlider.value = elasticIntensity;
+      frictionSlider.value = friction;
+      massSlider.value = mass;
+      timeScaleSlider.value = timeScale;
+      audioSpeedSlider.value = audioSpeed;
+      preservePitchToggle.checked = preservePitch;
+      customCheckbox.checked = customReleaseEnabled;
+      
+      // 确保新预设的自定义图片位置功能默认关闭，但保留其位置数据
+      preset.imageSettings.customPosition = false;
+      // 不再重置位置数据，保留原有位置
+      document.getElementById('imagePositionToggle').checked = false;
+      
+      // 更新图片和音频
+      imageSettings = { ...preset.imageSettings };
+      audioSettings = { ...preset.audioSettings };
+      
+      // 更新界面
+      updateParams();
+      updateImageSettings();
+      updateAudioSettings();
+      
+      // 更新预设选择器
+      renderPresetSelector();
+      document.getElementById('presetInfo').textContent = `当前选中：${preset.name}`;
+      
+      // 更新图片选择状态
+      updateImageSelection();
+      
+      // 如果编程模式已开启，更新编程面板
+      if (programmingCheckbox.checked) {
+        renderParamBlocks();
+      }
+    }
+    
+    // 更新图片选择状态
+    function updateImageSelection() {
+      const imageItems = document.querySelectorAll('.clickable-img');
+      imageItems.forEach((item, index) => {
+        if (index === currentPresetIndex) {
+          item.classList.add('selected');
+          // 更新当前选中图片的光标样式
+          const preset = presets[index];
+          if (preset.imageSettings.customPosition) {
+            item.style.cursor = 'move';
+          } else {
+            item.style.cursor = 'pointer';
+          }
+        } else {
+          item.classList.remove('selected');
+          // 确保非当前选中的图片恢复为默认指针样式
+          item.style.cursor = 'pointer';
+        }
+      });
+    }
+    
+    // 添加图片元素到容器
+    function addImageElement(preset, index) {
+      const container = document.getElementById('imageContainer');
+      
+      // 创建图片元素
+      const img = document.createElement('img');
+      img.src = preset.imageFile;
+      img.alt = 'clickable';
+      img.className = 'clickable-img';
+      img.dataset.index = index;
+      
+      // 为新图片设置绝对定位
+      img.style.position = 'absolute';
+      
+      // 计算新图片的位置（使用网格布局，每行3个图片）
+      const row = Math.floor(index / 3);
+      const col = index % 3;
+      const x = col * 200 + 100; // 每个图片宽度200px，居中排列
+      const y = row * 200 + 50; // 每个图片高度200px，顶部留出空间
+      
+      // 确保新图片的位置数据被设置
+      preset.imageSettings.positionX = x;
+      preset.imageSettings.positionY = y;
+      preset.imageSettings.customPosition = true;
+      
+      // 添加完整的事件监听器
+      img.addEventListener('mousedown', function(e) {
+        handleDown(e);
+      }, { passive: false });
+      img.addEventListener('touchstart', function(e) {
+        handleDown(e);
+      }, { passive: false });
+      img.addEventListener('mousemove', handleMove, { passive: false });
+      img.addEventListener('touchmove', handleMove, { passive: false });
+      img.addEventListener('dragstart', (e) => e.preventDefault());
+      img.addEventListener('mouseleave', handleLeave, { passive: true });
+      
+      // 直接将图片添加到主容器
+      container.appendChild(img);
+      
+      // 只更新新添加的图片的显示，不影响现有图片
+      // 保存当前预设索引
+      const originalIndex = currentPresetIndex;
+      // 临时切换到新预设以更新其显示
+      currentPresetIndex = index;
+      imageSettings = { ...preset.imageSettings };
+      updateImageSettings();
+      // 切换回原预设
+      if (originalIndex >= 0 && originalIndex < presets.length) {
+        currentPresetIndex = originalIndex;
+        imageSettings = { ...presets[originalIndex].imageSettings };
+      }
+      updateImageSelection();
+    }
+    
+    // 添加新预设
+    function addNewPreset() {
+      // 检查是否有自定义图片和音频
+      const customImage = document.getElementById('customImageInput').files[0];
+      const customAudio = document.getElementById('customAudioInput').files[0];
+      
+      let imageFile = '1/1.avif'; // 默认图片
+      let audioFile = '1/2.mp3';   // 默认音频
+      let presetName = `预设 ${presets.length + 1}`;
+      
+      if (customImage) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          imageFile = e.target.result;
+          if (customAudio) {
+            const audioReader = new FileReader();
+            audioReader.onload = function(e) {
+              audioFile = e.target.result;
+              createAndAddPreset(imageFile, audioFile, presetName);
+            };
+            audioReader.readAsDataURL(customAudio);
+          } else {
+            createAndAddPreset(imageFile, audioFile, presetName);
+          }
+        };
+        reader.readAsDataURL(customImage);
+      } else if (customAudio) {
+        const audioReader = new FileReader();
+        audioReader.onload = function(e) {
+          audioFile = e.target.result;
+          createAndAddPreset(imageFile, audioFile, presetName);
+        };
+        audioReader.readAsDataURL(customAudio);
+      } else {
+        createAndAddPreset(imageFile, audioFile, presetName);
+      }
+    }
+    
+    function createAndAddPreset(imageFile, audioFile, name) {
+      const newPreset = createPreset(name, imageFile, audioFile);
+      presets.push(newPreset);
+      const newIndex = presets.length - 1;
+      // 添加图片元素到容器
+      addImageElement(newPreset, newIndex);
+      // 切换到新预设
+      switchPreset(newIndex);
+      // 清除文件输入
+      document.getElementById('customImageInput').value = '';
+      document.getElementById('customAudioInput').value = '';
+    }
+    
+    // 添加新图片按钮事件
+    document.getElementById('addImageBtn').addEventListener('click', addNewPreset);
+    
+    // 删除所选图片按钮事件
+    document.getElementById('deleteImageBtn').addEventListener('click', function() {
+      const imageToDelete = currentPresetIndex;
+      if (imageToDelete >= 0 && imageToDelete < presets.length) {
+        // 从presets数组中移除
+        presets.splice(imageToDelete, 1);
+        
+        // 从DOM中移除对应的图片元素
+        const imageElement = document.querySelector(`.clickable-img[data-index="${imageToDelete}"]`);
+        if (imageElement) {
+          imageElement.remove();
+        }
+        
+        // 更新所有图片的data-index
+        const images = document.querySelectorAll('.clickable-img');
+        images.forEach((img, index) => {
+          img.dataset.index = index;
+        });
+        
+        // 重新渲染预设选择器
+        renderPresetSelector();
+        
+        // 切换到合适的预设
+        if (presets.length > 0) {
+          currentPresetIndex = Math.min(imageToDelete, presets.length - 1);
+          switchPreset(currentPresetIndex);
+        } else {
+          currentPresetIndex = -1;
+          // 清空预设选择器
+          renderPresetSelector();
+          document.getElementById('presetInfo').textContent = '当前选中：无';
+        }
+      }
+    });
+    
+    // 复制所选图片按钮事件
+    document.getElementById('copyImageBtn').addEventListener('click', function() {
+      if (currentPresetIndex >= 0 && currentPresetIndex < presets.length) {
+        const originalPreset = presets[currentPresetIndex];
+        // 复制预设数据
+        const copiedPreset = JSON.parse(JSON.stringify(originalPreset));
+        // 生成新的预设名称
+        copiedPreset.name = `${originalPreset.name} 副本`;
+        copiedPreset.id = Date.now() + Math.floor(Math.random() * 1000);
+        
+        // 添加到presets数组
+        presets.push(copiedPreset);
+        const newIndex = presets.length - 1;
+        
+        // 添加图片元素到容器
+        addImageElement(copiedPreset, newIndex);
+        
+        // 切换到新预设
+        switchPreset(newIndex);
+      }
+    });
+
+    // ---------- 编程模式 ----------
+    const programmingCheckbox = document.getElementById('programmingModeCheckbox');
+    const programmingPanel = document.getElementById('programmingPanel');
+    const paramBlocksContainer = document.getElementById('paramBlocks');
+    const ruleEditor = document.getElementById('ruleEditor');
+    const editingParamName = document.getElementById('editingParamName');
+    const ruleAction = document.getElementById('ruleAction');
+    const ruleVal = document.getElementById('ruleVal');
+    const ruleUnitHint = document.getElementById('ruleUnitHint');
+    const ruleSaveBtn = document.getElementById('ruleSaveBtn');
+    const ruleClearBtn = document.getElementById('ruleClearBtn');
+    const ruleRevertDelay = document.getElementById('ruleRevertDelay');
+    const ruleRevertDuration = document.getElementById('ruleRevertDuration');
+    const ruleRevertMode = document.getElementById('ruleRevertMode');
+    const revertReleaseSection = document.getElementById('revertReleaseSection');
+    const revertIdleSection = document.getElementById('revertIdleSection');
+
+    const PARAM_META = {
+      pressX:      { name: '按下宽度',    min: 0.1, max: 2, step: 0.01, unit: '' },
+      pressY:      { name: '按下高度',    min: 0.1, max: 2, step: 0.01, unit: '' },
+      stretchX:    { name: '回弹宽度',    min: 0.1, max: 2, step: 0.01, unit: '' },
+      stretchY:    { name: '回弹高度',    min: 0.1, max: 2, step: 0.01, unit: '' },
+      pressDur:    { name: '按下时长',    min: 0.01, max: 10, step: 0.01, unit: '秒' },
+      releaseDur:  { name: '释放总时长',  min: 0.01, max: 5, step: 0.01, unit: '秒' },
+      stretchDuration: { name: '拉伸阶段时长', min: 0.01, max: 2, step: 0.01, unit: '秒' },
+      elasticIntensity: { name: '弹性强度', min: 0.1, max: 10, step: 0.05, unit: '' },
+      friction:    { name: '摩擦力',     min: 0, max: 1, step: 0.01, unit: '' },
+      mass:        { name: '质量',       min: 0, max: 1, step: 0.01, unit: '' },
+      timeScale:   { name: '时间缩放',   min: 0.1, max: 10, step: 0.05, unit: '' },
+      audioSpeed:  { name: '音频速度',   min: 0.1, max: 5, step: 0.05, unit: 'x' }
+    };
+
+    let programmingRules = {};
+    let selectedParamId = null;
+    let selectedParamIds = new Set();  // 多选的参数ID集合
+    let paramOriginalValues = {};   // 基准值，全程保留，禁止删除
+    let pendingParamReverts = [];   // 待执行的参数回弹任务（释放时回归）
+    let idleRevertHandles = {};  // paramId -> { timeoutId, rafId, cancelled }
+    let releaseRevertHandles = {};  // paramId -> { timeoutId, intervalId, cancelled }
+    let longPressTimer = null;  // 长按计时器
+    const LONG_PRESS_DURATION = 500;  // 长按触发时间（毫秒）
+
+    function isDurationParam(id) {
+      return id === 'pressDur' || id === 'releaseDur' || id === 'stretchDuration';
+    }
+
+    function toSliderUnit(id, val) {
+      if (id === 'pressDur' || id === 'releaseDur' || id === 'stretchDuration') return Math.round(val * 1000);
+      return val;
+    }
+    function fromSliderUnit(id, val) {
+      if (id === 'pressDur') return val / 1000;
+      if (id === 'releaseDur') return val / 1000;
+      if (id === 'stretchDuration') return val / 1000;
+      return parseFloat(val);
+    }
+
+    function renderParamBlocks() {
+      paramBlocksContainer.innerHTML = '';
+      const currentPreset = presets[currentPresetIndex];
+      for (const [id, meta] of Object.entries(PARAM_META)) {
+        const el = document.createElement('div');
+        let classes = 'param-block';
+        if (selectedParamId === id) classes += ' selected';
+        if (selectedParamIds.has(id)) classes += ' multi-selected';
+        el.className = classes;
+        el.dataset.paramId = id;
+        const rule = currentPreset.programmingRules[id];
+        el.innerHTML = '<div class="param-name">' + meta.name + '</div>' +
+          (rule ? '<div class="param-rule">' + (rule.action === 'add' ? '+' : rule.action === 'sub' ? '−' : '=') + ' ' + rule.value + (meta.unit ? meta.unit : '') + '</div>' : '<div class="param-rule">未设置规则</div>');
+        
+        // 长按事件处理
+        el.addEventListener('mousedown', function(e) {
+          longPressTimer = setTimeout(function() {
+            // 进入多选模式
+            selectedParamId = null;
+            selectedParamIds.add(id);
+            renderParamBlocks();
+            e.preventDefault();
+          }, LONG_PRESS_DURATION);
+        });
+        
+        el.addEventListener('mouseup', function() {
+          clearTimeout(longPressTimer);
+        });
+        
+        el.addEventListener('mouseleave', function() {
+          clearTimeout(longPressTimer);
+        });
+        
+        // 点击事件处理
+        el.addEventListener('click', function() {
+          if (selectedParamIds.size > 0) {
+            // 多选模式：切换当前参数的选中状态
+            if (selectedParamIds.has(id)) {
+              selectedParamIds.delete(id);
+            } else {
+              selectedParamIds.add(id);
+            }
+            renderParamBlocks();
+          } else {
+            // 单选模式：正常选择参数
+            selectedParamId = id;
+            renderParamBlocks();
+            showRuleEditor(id);
+          }
+        });
+        
+        paramBlocksContainer.appendChild(el);
+      }
+    }
+
+    function showRuleEditor(paramId) {
+      const meta = PARAM_META[paramId];
+      editingParamName.textContent = meta.name;
+      ruleEditor.classList.add('visible');
+      ruleUnitHint.textContent = meta.unit ? '（单位: ' + meta.unit + '）' : '';
+      const currentPreset = presets[currentPresetIndex];
+      const rule = currentPreset.programmingRules[paramId];
+      if (rule) {
+        ruleAction.value = rule.action;
+        ruleVal.value = String(rule.value);
+        ruleRevertMode.value = rule.revertMode || 'release';
+        ruleRevertDelay.value = rule.revertDelay != null ? String(rule.revertDelay) : '';
+        ruleRevertDuration.value = rule.revertDuration != null ? String(rule.revertDuration) : '';
+        document.getElementById('ruleIdleTimeout').value = rule.idleTimeout != null ? String(rule.idleTimeout) : '';
+        document.getElementById('ruleIdleDuration').value = rule.idleDuration != null ? String(rule.idleDuration) : '';
+      } else {
+        ruleAction.value = 'add';
+        ruleVal.value = String(meta.step);
+        ruleRevertMode.value = 'release';
+        ruleRevertDelay.value = '';
+        ruleRevertDuration.value = '';
+        document.getElementById('ruleIdleTimeout').value = '';
+        document.getElementById('ruleIdleDuration').value = '';
+      }
+      revertReleaseSection.style.display = ruleRevertMode.value === 'idle' ? 'none' : 'block';
+      revertIdleSection.style.display = ruleRevertMode.value === 'idle' ? 'block' : 'none';
+    }
+
+    ruleRevertMode.addEventListener('change', function() {
+      revertReleaseSection.style.display = this.value === 'idle' ? 'none' : 'block';
+      revertIdleSection.style.display = this.value === 'idle' ? 'block' : 'none';
+    });
+
+    ruleSaveBtn.addEventListener('click', function() {
+      if (!selectedParamId && selectedParamIds.size === 0) return;
+      
+      // 确定要应用规则的参数列表
+      const targetParams = selectedParamIds.size > 0 ? Array.from(selectedParamIds) : [selectedParamId];
+      
+      // 获取规则配置
+      const referenceParamId = selectedParamId || targetParams[0];
+      const meta = PARAM_META[referenceParamId];
+      let v = parseFloat(ruleVal.value);
+      if (isNaN(v)) v = meta.step;
+      const revertMode = ruleRevertMode.value;
+      const revertDelay = parseFloat(ruleRevertDelay.value);
+      const revertDuration = parseFloat(ruleRevertDuration.value);
+      const idleTimeout = parseFloat(document.getElementById('ruleIdleTimeout').value);
+      const idleDuration = parseFloat(document.getElementById('ruleIdleDuration').value);
+      
+      // 获取当前预设
+      const currentPreset = presets[currentPresetIndex];
+      
+      // 为每个选中的参数应用规则
+      targetParams.forEach(paramId => {
+        if (paramId === 'elasticIntensity' && currentPreset.paramOriginalValues['elasticIntensity'] == null) {
+          currentPreset.paramOriginalValues['elasticIntensity'] = parseFloat(elasticIntensitySlider.value);
+        }
+        currentPreset.programmingRules[paramId] = {
+          action: ruleAction.value,
+          value: v,
+          revertMode: revertMode,
+          revertDelay: isNaN(revertDelay) ? undefined : revertDelay,
+          revertDuration: isNaN(revertDuration) ? undefined : revertDuration,
+          idleTimeout: isNaN(idleTimeout) ? undefined : idleTimeout,
+          idleDuration: isNaN(idleDuration) ? undefined : idleDuration
+        };
+      });
+      
+      renderParamBlocks();
+    });
+
+    ruleClearBtn.addEventListener('click', function() {
+      // 获取当前预设
+      const currentPreset = presets[currentPresetIndex];
+      
+      if (selectedParamIds.size > 0) {
+        // 清除所有选中参数的规则
+        selectedParamIds.forEach(paramId => {
+          cancelIdleRevert(paramId);
+          delete currentPreset.programmingRules[paramId];
+        });
+        selectedParamIds.clear();
+        ruleEditor.classList.remove('visible');
+        renderParamBlocks();
+      } else if (selectedParamId) {
+        // 清除单个参数的规则
+        cancelIdleRevert(selectedParamId);
+        delete currentPreset.programmingRules[selectedParamId];
+        selectedParamId = null;
+        ruleEditor.classList.remove('visible');
+        renderParamBlocks();
+      }
+      // 基准值 paramOriginalValues 全程保留，禁止删除
+    });
+
+    programmingCheckbox.addEventListener('change', function() {
+      programmingPanel.classList.toggle('visible', this.checked);
+      if (this.checked) renderParamBlocks();
+      else {
+        ruleEditor.classList.remove('visible');
+        // 清空选中状态
+        selectedParamId = null;
+        selectedParamIds.clear();
+      }
+    });
+
+    function cancelIdleRevert(paramId) {
+      const h = idleRevertHandles[paramId];
+      if (h) {
+        if (h.timeoutId) clearTimeout(h.timeoutId);
+        if (h.rafId) cancelAnimationFrame(h.rafId);
+        h.cancelled = true;
+        delete idleRevertHandles[paramId];
+      }
+    }
+
+    function runParamIdleRevert(paramId, fromVal, toVal, durationMs) {
+      const startTime = performance.now();
+      const h = idleRevertHandles[paramId];
+      
+      function tick(now) {
+        if (h.cancelled) return;
+        
+        const elapsed = now - startTime;
+        const t = Math.min(elapsed / durationMs, 1);
+        const val = fromVal + (toVal - fromVal) * t;
+        
+        // 处理所有参数的回归
+        if (paramId === 'friction') {
+          friction = val;
+          frictionSlider.value = val.toFixed(2);
+          frictionVal.textContent = val.toFixed(2);
+        } else if (paramId === 'elasticIntensity') {
+          elasticIntensity = val;
+          elasticIntensitySlider.value = String(val.toFixed(2));
+          elasticIntensityVal.textContent = val.toFixed(2);
+        } else if (paramId === 'timeScale') {
+          timeScale = val;
+          timeScaleSlider.value = String(val.toFixed(2));
+          timeScaleVal.textContent = val.toFixed(2);
+        } else if (paramId === 'mass') {
+          mass = val;
+          massSlider.value = val.toFixed(2);
+          massVal.textContent = val.toFixed(2);
+        } else if (paramId === 'pressX') {
+          pressTargetX = val;
+          pressXSlider.value = String(val.toFixed(2));
+          pressXVal.textContent = val.toFixed(2);
+        } else if (paramId === 'pressY') {
+          pressTargetY = val;
+          pressYSlider.value = String(val.toFixed(2));
+          pressYVal.textContent = val.toFixed(2);
+        } else if (paramId === 'stretchX') {
+          stretchX = val;
+          stretchXSlider.value = String(val.toFixed(2));
+          stretchXVal.textContent = val.toFixed(2);
+        } else if (paramId === 'stretchY') {
+          stretchY = val;
+          stretchYSlider.value = String(val.toFixed(2));
+          stretchYVal.textContent = val.toFixed(2);
+        } else if (paramId === 'pressDur') {
+          pressDuration = Math.round(val * 1000);
+          pressDurSlider.value = String(pressDuration);
+          pressDurVal.textContent = String(pressDuration);
+        } else if (paramId === 'releaseDur') {
+          manualReleaseDuration = Math.round(val * 1000);
+          releaseDurSlider.value = String(manualReleaseDuration);
+          releaseDurVal.textContent = String(manualReleaseDuration);
+        } else if (paramId === 'stretchDuration') {
+          stretchDuration = Math.round(val * 1000);
+          stretchDurationSlider.value = String(stretchDuration);
+          document.getElementById('stretchDurationVal').textContent = String(stretchDuration);
+        } else if (paramId === 'audioSpeed') {
+          // 直接使用计算值，确保精确响应输入值
+          audioSpeed = val;
+          // 保持滑块值的精度，使用toFixed(4)确保显示四位小数
+          audioSpeedSlider.value = audioSpeed.toFixed(4);
+          audioSpeedVal.textContent = audioSpeed.toFixed(4);
+        }
+        
+        if (t < 1) {
+          h.rafId = requestAnimationFrame(tick);
+        } else {
+          h.rafId = null;
+          // 触发输入事件以更新参数
+          const slider = document.getElementById(paramId);
+          if (slider) {
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          delete idleRevertHandles[paramId];
+        }
+      }
+      h.rafId = requestAnimationFrame(tick);
+    }
+
+    function cancelReleaseRevert(paramId) {
+      const h = releaseRevertHandles[paramId];
+      if (h) {
+        if (h.timeoutId) clearTimeout(h.timeoutId);
+        if (h.intervalId) clearInterval(h.intervalId);
+        h.cancelled = true;
+        delete releaseRevertHandles[paramId];
+      }
+    }
+    function runParamRevert(paramId, fromVal, toVal, delayMs, durationMs) {
+      cancelReleaseRevert(paramId);
+      const dur = (durationMs > 0 && durationMs < 1e6) ? durationMs : 1000;
+      const h = { timeoutId: null, intervalId: null, cancelled: false };
+      releaseRevertHandles[paramId] = h;
+      function start() {
+        if (h.cancelled) return;
+        const startT = performance.now();
+        h.intervalId = setInterval(function() {
+          if (h.cancelled) return;
+          const elapsed = performance.now() - startT;
+          const t = Math.min(elapsed / dur, 1);
+          const val = fromVal + (toVal - fromVal) * t;
+          
+          // 处理所有参数的回归
+          if (paramId === 'friction') {
+            friction = val;
+            frictionSlider.value = val.toFixed(2);
+            frictionVal.textContent = val.toFixed(2);
+          } else if (paramId === 'elasticIntensity') {
+            elasticIntensity = val;
+            elasticIntensitySlider.value = String(val.toFixed(2));
+            elasticIntensityVal.textContent = val.toFixed(2);
+          } else if (paramId === 'timeScale') {
+            timeScale = val;
+            timeScaleSlider.value = String(val.toFixed(2));
+            timeScaleVal.textContent = val.toFixed(2);
+          } else if (paramId === 'mass') {
+            mass = val;
+            massSlider.value = val.toFixed(2);
+            massVal.textContent = val.toFixed(2);
+          } else if (paramId === 'pressX') {
+            pressTargetX = val;
+            pressXSlider.value = String(val.toFixed(2));
+            pressXVal.textContent = val.toFixed(2);
+          } else if (paramId === 'pressY') {
+            pressTargetY = val;
+            pressYSlider.value = String(val.toFixed(2));
+            pressYVal.textContent = val.toFixed(2);
+          } else if (paramId === 'stretchX') {
+            stretchX = val;
+            stretchXSlider.value = String(val.toFixed(2));
+            stretchXVal.textContent = val.toFixed(2);
+          } else if (paramId === 'stretchY') {
+            stretchY = val;
+            stretchYSlider.value = String(val.toFixed(2));
+            stretchYVal.textContent = val.toFixed(2);
+          } else if (paramId === 'pressDur') {
+            pressDuration = Math.round(val * 1000);
+            pressDurSlider.value = String(pressDuration);
+            pressDurVal.textContent = String(pressDuration);
+          } else if (paramId === 'releaseDur') {
+            manualReleaseDuration = Math.round(val * 1000);
+            releaseDurSlider.value = String(manualReleaseDuration);
+            releaseDurVal.textContent = String(manualReleaseDuration);
+          } else if (paramId === 'stretchDuration') {
+            stretchDuration = Math.round(val * 1000);
+            stretchDurationSlider.value = String(stretchDuration);
+            document.getElementById('stretchDurationVal').textContent = String(stretchDuration);
+          } else if (paramId === 'audioSpeed') {
+            // 直接使用计算值，确保精确响应输入值
+            audioSpeed = val;
+            // 保持滑块值的精度，使用toFixed(4)确保显示四位小数
+            audioSpeedSlider.value = audioSpeed.toFixed(4);
+            audioSpeedVal.textContent = audioSpeed.toFixed(4);
+          }
+          
+          if (t >= 1) {
+            clearInterval(h.intervalId);
+            h.intervalId = null;
+            delete releaseRevertHandles[paramId];
+            // 触发输入事件以更新参数
+            const slider = document.getElementById(paramId);
+            if (slider) {
+              slider.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          }
+        }, 16);
+      }
+      if (delayMs > 0) {
+        h.timeoutId = setTimeout(start, delayMs);
+      } else {
+        start();
+      }
+    }
+
+    function applyRule(paramId) {
+      // 获取当前预设
+      const currentPreset = presets[currentPresetIndex];
+      const rule = currentPreset.programmingRules[paramId];
+      if (!rule) return;
+      const slider = document.getElementById(paramId);
+      if (!slider || slider.disabled) return;
+      const meta = PARAM_META[paramId];
+      let current = fromSliderUnit(paramId, parseFloat(slider.value));
+
+      // 基准值：在首次应用前记录当前值（全程保留，禁止删除）
+      if (currentPreset.paramOriginalValues[paramId] == null) currentPreset.paramOriginalValues[paramId] = current;
+      const baselineVal = currentPreset.paramOriginalValues[paramId];
+
+      const revertMode = rule.revertMode || 'release';
+
+      if (revertMode === 'idle') {
+        cancelIdleRevert(paramId);
+        let targetVal;
+        if (rule.action === 'add') targetVal = current + rule.value;
+        else if (rule.action === 'sub') targetVal = current - rule.value;
+        else if (rule.action === 'set') targetVal = rule.value;
+        else return;
+        targetVal = Math.max(meta.min, Math.min(meta.max, targetVal));
+        
+        // 应用新值
+        if (paramId === 'friction') {
+          friction = targetVal;
+          frictionSlider.value = targetVal.toFixed(2);
+          frictionVal.textContent = targetVal.toFixed(2);
+        } else if (paramId === 'elasticIntensity') {
+          elasticIntensity = targetVal;
+          elasticIntensitySlider.value = targetVal.toFixed(2);
+          elasticIntensityVal.textContent = targetVal.toFixed(2);
+        } else if (paramId === 'timeScale') {
+          timeScale = targetVal;
+          timeScaleSlider.value = targetVal.toFixed(2);
+          timeScaleVal.textContent = targetVal.toFixed(2);
+        } else if (paramId === 'mass') {
+          mass = targetVal;
+          massSlider.value = targetVal.toFixed(2);
+          massVal.textContent = targetVal.toFixed(2);
+        } else if (paramId === 'pressX') {
+          pressTargetX = targetVal;
+          pressXSlider.value = targetVal.toFixed(2);
+          pressXVal.textContent = targetVal.toFixed(2);
+        } else if (paramId === 'pressY') {
+          pressTargetY = targetVal;
+          pressYSlider.value = targetVal.toFixed(2);
+          pressYVal.textContent = targetVal.toFixed(2);
+        } else if (paramId === 'stretchX') {
+          stretchX = targetVal;
+          stretchXSlider.value = targetVal.toFixed(2);
+          stretchXVal.textContent = targetVal.toFixed(2);
+        } else if (paramId === 'stretchY') {
+          stretchY = targetVal;
+          stretchYSlider.value = targetVal.toFixed(2);
+          stretchYVal.textContent = targetVal.toFixed(2);
+        } else if (paramId === 'pressDur') {
+          pressDuration = Math.round(targetVal * 1000);
+          pressDurSlider.value = String(pressDuration);
+          pressDurVal.textContent = String(pressDuration);
+        } else if (paramId === 'releaseDur') {
+          manualReleaseDuration = Math.round(targetVal * 1000);
+          releaseDurSlider.value = String(manualReleaseDuration);
+          releaseDurVal.textContent = String(manualReleaseDuration);
+        } else if (paramId === 'stretchDuration') {
+          stretchDuration = Math.round(targetVal * 1000);
+          stretchDurationSlider.value = String(stretchDuration);
+          document.getElementById('stretchDurationVal').textContent = String(stretchDuration);
+        } else if (paramId === 'audioSpeed') {
+          // 直接使用目标值，确保精确响应输入值
+          audioSpeed = targetVal;
+          // 保持滑块值的精度，使用toFixed(4)确保显示四位小数
+          audioSpeedSlider.value = audioSpeed.toFixed(4);
+          audioSpeedVal.textContent = audioSpeed.toFixed(4);
+        }
+        
+        // 触发输入事件以更新参数
+        const slider = document.getElementById(paramId);
+        if (slider) {
+          slider.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        
+        // 设置无操作回归
+        const timeout = rule.idleTimeout != null ? rule.idleTimeout : 1000;
+        const duration = rule.idleDuration != null ? rule.idleDuration : 100;
+        
+        const h = { timeoutId: null, rafId: null, cancelled: false };
+        idleRevertHandles[paramId] = h;
+        
+        h.timeoutId = setTimeout(function() {
+          h.timeoutId = null;
+          const base = currentPreset.paramOriginalValues[paramId];
+          const fromNow = fromSliderUnit(paramId, parseFloat(slider.value));
+          if (base != null && Math.abs(fromNow - base) > 0.0001) {
+            runParamIdleRevert(paramId, fromNow, base, duration);
+          } else {
+            delete idleRevertHandles[paramId];
+          }
+        }, timeout);
+        return;
+      }
+
+      let targetVal;
+      if (rule.action === 'add') targetVal = current + rule.value;
+      else if (rule.action === 'sub') targetVal = current - rule.value;
+      else if (rule.action === 'set') targetVal = rule.value;
+      else return;
+      targetVal = Math.max(meta.min, Math.min(meta.max, targetVal));
+
+      // 对于音频速度，直接使用目标值
+      if (paramId === 'audioSpeed') {
+        // 直接使用目标值，确保精确响应输入值
+        slider.value = targetVal.toFixed(4);
+      } else {
+        slider.value = toSliderUnit(paramId, targetVal);
+      }
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+
+      if (revertMode === 'release') {
+        cancelReleaseRevert(paramId);
+        const duration = (rule.revertDuration != null ? rule.revertDuration : 1000);
+        const delay = (rule.revertDelay != null ? rule.revertDelay : 0);
+        pendingParamReverts.push({ paramId, from: targetVal, to: baselineVal, delay, duration });
+      }
+    }
+
+    let releaseStartTime = 0;
+
+    function applyAllRulesOnImageClick() {
+      pendingParamReverts = [];
+      const currentPreset = presets[currentPresetIndex];
+      for (const paramId of Object.keys(currentPreset.programmingRules)) {
+        applyRule(paramId);
+      }
+    }
+
+    pressXSlider.addEventListener('input', updateParams);
+    pressYSlider.addEventListener('input', updateParams);
+    stretchXSlider.addEventListener('input', updateParams);
+    stretchYSlider.addEventListener('input', updateParams);
+    pressDurSlider.addEventListener('input', updateParams);
+    releaseDurSlider.addEventListener('input', updateParams);
+    stretchDurationSlider.addEventListener('input', updateParams);
+    elasticIntensitySlider.addEventListener('input', updateParams);
+    frictionSlider.addEventListener('input', updateParams);
+    massSlider.addEventListener('input', updateParams);
+    timeScaleSlider.addEventListener('input', updateParams);
+    audioSpeedSlider.addEventListener('input', updateParams);
+    
+    // 保持音调复选框事件
+    preservePitchToggle.addEventListener('change', function() {
+      preservePitch = this.checked;
+      console.log('保持音调:', preservePitch);
+    });
+
+    // 确保复选框初始状态为未选中 (物理模式)
+    customCheckbox.checked = false;
+    updateParams();
+    
+    // 页面加载时初始化图片容器尺寸和编程模式规则
+    window.addEventListener('load', function() {
+      const imageWrapper = document.querySelector('.image-wrapper');
+      if (imageWrapper) {
+        const initialWidth = containerSettings.width;
+        const initialHeight = containerSettings.height;
+        const margin = (initialWidth - 100) / 2;
+        imageWrapper.setAttribute('style', `
+          margin-left: -${margin}%;
+          margin-right: -${margin}%;
+          width: ${initialWidth}%;
+          height: ${initialHeight}vh;
+          background: #e3ecf3;
+          border-radius: 32px;
+          padding: 22px 22px 18px;
+          box-shadow: inset 0 2px 8px rgba(30, 50, 70, 0.1), 0 12px 22px -14px #1e3b4e;
+          margin-bottom: 28px;
+          position: relative;
+        `);
+      }
+      
+      // 初始化编程模式规则
+      if (presets.length > 0) {
+        const defaultPreset = presets[0];
+        defaultPreset.programmingRules = {
+          pressX: {
+            action: 'add',
+            value: 0.01,
+            revertMode: 'release',
+            revertDelay: 0,
+            revertDuration: 5000
+          },
+          pressY: {
+            action: 'sub',
+            value: 0.01,
+            revertMode: 'release',
+            revertDelay: 0,
+            revertDuration: 5000
+          },
+          stretchX: {
+            action: 'add',
+            value: 0.01,
+            revertMode: 'release',
+            revertDelay: 0,
+            revertDuration: 5000
+          },
+          stretchY: {
+            action: 'sub',
+            value: 0.01,
+            revertMode: 'release',
+            revertDelay: 0,
+            revertDuration: 5000
+          },
+          pressDur: {
+            action: 'sub',
+            value: 0.01,
+            revertMode: 'release',
+            revertDelay: 0,
+            revertDuration: 3000
+          },
+          stretchDuration: {
+            action: 'sub',
+            value: 0.01,
+            revertMode: 'release',
+            revertDelay: 0,
+            revertDuration: 3000
+          },
+          friction: {
+            action: 'sub',
+            value: 0.02,
+            revertMode: 'release',
+            revertDelay: 0,
+            revertDuration: 5000
+          },
+          audioSpeed: {
+            action: 'add',
+            value: 0.05,
+            revertMode: 'release',
+            revertDelay: 0,
+            revertDuration: 5000
+          }
+        };
+      }
+    });
+
+    // ---------- Emoji导入功能 ----------
+    const emojiImportBtn = document.getElementById('emojiImportBtn');
+    const emojiImportWindow = document.getElementById('emojiImportWindow');
+    const closeEmojiImportBtn = document.getElementById('closeEmojiImportBtn');
+    const emojiGrid = document.getElementById('emojiGrid');
+    const selectedEmojiCount = document.getElementById('selectedEmojiCount');
+    const importEmojiBtn = document.getElementById('importEmojiBtn');
+    const emojiCategoryBtns = document.querySelectorAll('.emoji-category-btn');
+
+    // Emoji数据按分类组织
+    const emojiData = {
+      face: ['😊', '😢', '😡', '😎', '😍', '🤔', '😴', '🤣', '😅', '😆', '😉', '😋', '😌', '😍', '😘', '😗'],
+      hand: ['👍', '👎', '👌', '✌️', '🤞', '🤟', '🤘', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '👋', '🤙', '💪'],
+      heart: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '💔', '💖', '💗', '💓', '💞', '💕', '💘', '💝', '💟'],
+      food: ['🍎', '🍌', '🍉', '🍇', '🍓', '🍒', '🍑', '🍍', '🥭', '🍏', '🍐', '🍊', '🍋', '🍈', '🍒', '🍓'],
+      animal: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔'],
+      object: ['📱', '💻', '🖥️', '📷', '🎥', '🎮', '🎧', '📺', '📻', '🔊', '🔇', '📡', '🔋', '🔌', '💡', '🔦']
+    };
+
+    // 选中的Emoji
+    let selectedEmojis = new Set();
+    let currentCategory = 'all';
+
+    // 渲染Emoji网格
+    function renderEmojiGrid() {
+      emojiGrid.innerHTML = '';
+      let emojisToShow = [];
+
+      if (currentCategory === 'all') {
+        // 显示所有Emoji
+        for (const category in emojiData) {
+          emojisToShow = emojisToShow.concat(emojiData[category]);
+        }
+      } else {
+        // 显示特定分类的Emoji
+        emojisToShow = emojiData[currentCategory] || [];
+      }
+
+      emojisToShow.forEach(emoji => {
+        const emojiItem = document.createElement('div');
+        emojiItem.className = `emoji-item ${selectedEmojis.has(emoji) ? 'selected' : ''}`;
+        emojiItem.textContent = emoji;
+        emojiItem.addEventListener('click', () => toggleEmojiSelection(emoji));
+        emojiGrid.appendChild(emojiItem);
+      });
+    }
+
+    // 切换Emoji选择状态（只允许选择一个）
+    function toggleEmojiSelection(emoji) {
+      // 清空之前的选择，只保留当前点击的Emoji
+      selectedEmojis.clear();
+      selectedEmojis.add(emoji);
+      updateSelectedCount();
+      renderEmojiGrid();
+    }
+
+    // 更新选中数量和导入按钮状态
+    function updateSelectedCount() {
+      selectedEmojiCount.textContent = selectedEmojis.size;
+      importEmojiBtn.disabled = selectedEmojis.size === 0;
+    }
+
+    // 切换分类
+    function switchCategory(category) {
+      currentCategory = category;
+      // 更新分类按钮状态
+      emojiCategoryBtns.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.category === category);
+      });
+      renderEmojiGrid();
+    }
+
+    // 将Emoji转换为图片URL
+    function emojiToImageUrl(emoji) {
+      // 创建一个足够大的canvas来绘制Emoji
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      // 设置canvas尺寸
+      canvas.width = 200;
+      canvas.height = 200;
+      
+      // 清空画布为透明
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // 设置字体和对齐方式
+      ctx.font = '120px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      
+      // 绘制Emoji到画布中心
+      ctx.fillText(emoji, canvas.width / 2, canvas.height / 2);
+      
+      // 获取图像数据
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      
+      // 检测Emoji的边界
+      let minX = canvas.width;
+      let minY = canvas.height;
+      let maxX = 0;
+      let maxY = 0;
+      
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          const index = (y * canvas.width + x) * 4;
+          const alpha = data[index + 3];
+          
+          if (alpha > 0) {
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+          }
+        }
+      }
+      
+      // 计算Emoji的宽度和高度
+      const emojiWidth = maxX - minX + 1;
+      const emojiHeight = maxY - minY + 1;
+      
+      // 计算裁剪后的正方形尺寸
+      const cropSize = Math.max(emojiWidth, emojiHeight);
+      const padding = 10; // 添加一些边距
+      const finalSize = cropSize + padding * 2;
+      
+      // 创建裁剪后的canvas
+      const croppedCanvas = document.createElement('canvas');
+      const croppedCtx = croppedCanvas.getContext('2d');
+      croppedCanvas.width = finalSize;
+      croppedCanvas.height = finalSize;
+      
+      // 清空画布为透明
+      croppedCtx.clearRect(0, 0, finalSize, finalSize);
+      
+      // 计算绘制位置，使Emoji居中
+      const offsetX = (finalSize - emojiWidth) / 2;
+      const offsetY = (finalSize - emojiHeight) / 2;
+      
+      // 裁剪并绘制Emoji
+      croppedCtx.drawImage(
+        canvas, 
+        minX, minY, emojiWidth, emojiHeight, 
+        offsetX, offsetY, emojiWidth, emojiHeight
+      );
+      
+      // 转换为Data URL，确保使用png格式以支持透明度
+      return croppedCanvas.toDataURL('image/png');
+    }
+
+    // 导入Emoji
+    function importEmojis() {
+      if (selectedEmojis.size === 0) return;
+
+      // 获取选中的Emoji
+      const emoji = Array.from(selectedEmojis)[0];
+      
+      // 将Emoji转换为图片URL
+      const emojiImageUrl = emojiToImageUrl(emoji);
+      
+      // 创建新预设并添加到窗口
+      const presetName = `Emoji ${presets.length + 1}`;
+      const newPreset = createPreset(presetName, emojiImageUrl, '1/2.mp3');
+      presets.push(newPreset);
+      const newIndex = presets.length - 1;
+      
+      // 添加图片元素到容器
+      addImageElement(newPreset, newIndex);
+      
+      // 切换到新预设
+      switchPreset(newIndex);
+      
+      // 清空选择并关闭窗口
+      selectedEmojis.clear();
+      updateSelectedCount();
+      emojiImportWindow.classList.remove('visible');
+    }
+
+    // 事件监听器
+    emojiImportBtn.addEventListener('click', () => {
+      emojiImportWindow.classList.add('visible');
+      selectedEmojis.clear();
+      updateSelectedCount();
+      switchCategory('all');
+    });
+
+    closeEmojiImportBtn.addEventListener('click', () => {
+      emojiImportWindow.classList.remove('visible');
+    });
+
+    importEmojiBtn.addEventListener('click', importEmojis);
+
+    // 分类按钮点击事件
+    emojiCategoryBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchCategory(btn.dataset.category);
+      });
+    });
+
+    // 点击窗口外部关闭
+    emojiImportWindow.addEventListener('click', (e) => {
+      if (e.target === emojiImportWindow) {
+        emojiImportWindow.classList.remove('visible');
+      }
+    });
+
+    // 拖动相关变量
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+    let startPositionX = 0;
+    let startPositionY = 0;
+
+    // Optimized transform function
+    function setTransform(x, y, presetIndex = currentPresetIndex) {
+      // 获取指定索引的图片元素
+      const currentImage = document.querySelector(`.clickable-img[data-index="${presetIndex}"]`);
+      if (!currentImage) return;
+      
+      // 获取对应预设的设置
+      const preset = presets[presetIndex];
+      const imageSettings = preset.imageSettings;
+      
+      // 设置transform-origin
+      if (imageSettings.showAnchor || imageSettings.useCustomAnchor) {
+        currentImage.style.transformOrigin = `${imageSettings.anchorX * 100}% ${imageSettings.anchorY * 100}%`;
+      } else {
+        currentImage.style.transformOrigin = 'center center';
+      }
+      
+      // 计算变换
+      const flipX = imageSettings.flipHorizontal ? -1 : 1;
+      const flipY = imageSettings.flipVertical ? -1 : 1;
+      const transform = `translate(${imageSettings.positionX}px, ${imageSettings.positionY}px) rotate(${imageSettings.rotation}deg) scaleX(${x * flipX}) scaleY(${y * flipY})`;
+      if (currentImage.style.transform !== transform) {
+        currentImage.style.transform = transform;
+      }
+    }
+
+    function stopAnimation(presetIndex = currentPresetIndex) {
+      const preset = presets[presetIndex];
+      if (preset.animationState.rafId) {
+        cancelAnimationFrame(preset.animationState.rafId);
+        preset.animationState.rafId = null;
+      }
+      preset.animationState.releasePhase = null;
+      preset.animationState.velocityX = 0;
+      preset.animationState.velocityY = 0;
+    }
+
+    // 物理积分（重力已移除，只有弹簧力、阻尼、质量、时间缩放）
+    function physicsStep(dt, currentX, currentY, targetX, targetY, stiffness, damping, m, ts, vx, vy) {
+      // 应用时间缩放
+      const scaledDt = dt * ts;
+      // 限制最大dt避免爆炸
+      const maxDt = 0.03; // 30ms
+      const effectiveDt = Math.min(scaledDt, maxDt);
+
+      // 加速度 a = ( -k*(pos-target) - c*v ) / m   (重力已移除)
+      const dx = currentX - targetX;
+      const dy = currentY - targetY;
+      const ax = ( -stiffness * dx - damping * vx ) / m;
+      const ay = ( -stiffness * dy - damping * vy ) / m;
+
+      const newVx = vx + ax * effectiveDt;
+      const newVy = vy + ay * effectiveDt;
+      const newX = currentX + newVx * effectiveDt;
+      const newY = currentY + newVy * effectiveDt;
+
+      return { x: newX, y: newY, vx: newVx, vy: newVy };
+    }
+
+    function startPressAnimation(presetIndex = currentPresetIndex) {
+      const preset = presets[presetIndex];
+      stopAnimation(presetIndex);
+      preset.animationState.startScaleX = preset.animationState.scaleX;
+      preset.animationState.startScaleY = preset.animationState.scaleY;
+      preset.animationState.animType = 'press';
+      preset.animationState.startTime = performance.now();
+      preset.animationState.rafId = requestAnimationFrame(() => animate(presetIndex));
+    }
+
+    function startReleaseAnimation(presetIndex = currentPresetIndex) {
+      const preset = presets[presetIndex];
+      stopAnimation(presetIndex);
+      preset.animationState.startScaleX = preset.animationState.scaleX;
+      preset.animationState.startScaleY = preset.animationState.scaleY;
+      preset.animationState.animType = 'release';
+      preset.animationState.startTime = performance.now();
+      releaseStartTime = performance.now();
+      preset.animationState.isRebounding = true; // 开始回弹
+      for (const r of pendingParamReverts) {
+        runParamRevert(r.paramId, r.from, r.to, r.delay || 0, r.duration || 1000);
+      }
+      pendingParamReverts = [];
+      if (!preset.params.customReleaseEnabled) {
+        preset.animationState.releasePhase = 'stretch';
+      }
+      preset.animationState.rafId = requestAnimationFrame(() => animate(presetIndex));
+    }
+
+    // 固定时长模式使用的弹性函数（衰减固定为 FIXED_SMOOTH）
+    function fixedElastic(t, intensity) {
+      if (t === 0) return 0;
+      if (t === 1) return 1;
+      const freq = 8 * intensity;
+      const decay = 5 / FIXED_SMOOTH; // 固定衰减
+      const c4 = (2 * Math.PI) / 3;
+      return Math.pow(2, -decay * t) * Math.sin((freq * t - 0.75) * c4) + 1;
+    }
+
+    // 缓动函数：创建平滑的过渡效果
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function animate(presetIndex) {
+      const preset = presets[presetIndex];
+      const animationState = preset.animationState;
+      const params = preset.params;
+      const imageSettings = preset.imageSettings;
+      const now = performance.now();
+      const elapsed = now - animationState.startTime; // ms
+
+      if (animationState.animType === 'press') {
+        const progress = Math.min(elapsed / params.pressDuration, 1.0);
+        const easedProgress = easeOutCubic(progress);
+        // 基于当前图片尺寸计算实际目标值
+        const actualPressTargetX = imageSettings.imageWidth * params.pressTargetX;
+        const actualPressTargetY = imageSettings.imageHeight * params.pressTargetY;
+        animationState.scaleX = animationState.startScaleX + (actualPressTargetX - animationState.startScaleX) * easedProgress;
+        animationState.scaleY = animationState.startScaleY + (actualPressTargetY - animationState.startScaleY) * easedProgress;
+        
+        // 临时切换到当前预设以更新变换
+        const originalIndex = currentPresetIndex;
+        currentPresetIndex = presetIndex;
+        setTransform(animationState.scaleX, animationState.scaleY);
+        currentPresetIndex = originalIndex;
+
+        if (progress < 1.0) {
+          animationState.rafId = requestAnimationFrame(() => animate(presetIndex));
+        } else {
+          animationState.scaleX = actualPressTargetX;
+          animationState.scaleY = actualPressTargetY;
+          currentPresetIndex = presetIndex;
+          setTransform(animationState.scaleX, animationState.scaleY);
+          currentPresetIndex = originalIndex;
+          animationState.rafId = null;
+          animationState.animType = null;
+          // 按下动画完成后，如果是自动触发模式，检查是否需要自动触发释放
+          if (pressAutoTriggerEnabled && preset.animationState.isPressed) {
+            // 执行释放动画
+            startReleaseAnimation(presetIndex);
+            // 设置标志，表明这是自动触发的释放
+            isAutoTriggerRelease = true;
+          }
+        }
+        return;
+      }
+
+      // ---------- 释放动画 ----------
+      if (params.customReleaseEnabled) {
+        // 自定义固定时长模式（使用固定衰减）
+        const totalDuration = params.manualReleaseDuration;
+        const progress = Math.min(elapsed / totalDuration, 1.0);
+        let newX, newY;
+        const stretchProgress = Math.min(elapsed / params.stretchDuration, 1.0);
+        if (stretchProgress < 1.0) {
+          const t = stretchProgress;
+          const easedT = easeOutCubic(t);
+          // 基于当前图片尺寸计算实际目标值
+          const actualStretchX = imageSettings.imageWidth * params.stretchX;
+          const actualStretchY = imageSettings.imageHeight * params.stretchY;
+          newX = animationState.startScaleX + (actualStretchX - animationState.startScaleX) * easedT;
+          newY = animationState.startScaleY + (actualStretchY - animationState.startScaleY) * easedT;
+        } else {
+          const remainingDuration = totalDuration - params.stretchDuration;
+          if (remainingDuration > 0) {
+            const t2 = Math.min((elapsed - params.stretchDuration) / remainingDuration, 1.0);
+            const eased = fixedElastic(t2, params.elasticIntensity); // 使用固定衰减
+            newX = params.stretchX + (imageSettings.imageWidth - params.stretchX) * eased;
+            newY = params.stretchY + (imageSettings.imageHeight - params.stretchY) * eased;
+          } else {
+            newX = imageSettings.imageWidth;
+            newY = imageSettings.imageHeight;
+          }
+        }
+
+        animationState.scaleX = newX;
+        animationState.scaleY = newY;
+        
+        // 临时切换到当前预设以更新变换
+        const originalIndex = currentPresetIndex;
+        currentPresetIndex = presetIndex;
+        setTransform(animationState.scaleX, animationState.scaleY);
+        currentPresetIndex = originalIndex;
+
+        if (progress > 0.95 && Math.abs(animationState.scaleX - imageSettings.imageWidth) < 0.005 && Math.abs(animationState.scaleY - imageSettings.imageHeight) < 0.005) {
+          animationState.scaleX = imageSettings.imageWidth;
+          animationState.scaleY = imageSettings.imageHeight;
+          currentPresetIndex = presetIndex;
+          setTransform(animationState.scaleX, animationState.scaleY);
+          currentPresetIndex = originalIndex;
+          animationState.rafId = null;
+          animationState.animType = null;
+          return;
+        }
+
+        if (progress < 1.0) {
+          animationState.rafId = requestAnimationFrame(() => animate(presetIndex));
+        } else {
+          animationState.scaleX = imageSettings.imageWidth;
+          animationState.scaleY = imageSettings.imageHeight;
+          currentPresetIndex = presetIndex;
+          setTransform(animationState.scaleX, animationState.scaleY);
+          currentPresetIndex = originalIndex;
+          animationState.rafId = null;
+          animationState.animType = null;
+          animationState.isRebounding = false; // 回弹结束
+        }
+      } else {
+        // 物理模拟模式（重力已移除）
+        const physicsStretchDuration = params.stretchDuration; // ms
+
+        if (animationState.releasePhase === 'stretch') {
+          if (elapsed < physicsStretchDuration) {
+            const t = elapsed / physicsStretchDuration;
+            const easedT = easeOutCubic(t);
+            // 基于当前图片尺寸计算实际目标值
+            const actualStretchX = imageSettings.imageWidth * params.stretchX;
+            const actualStretchY = imageSettings.imageHeight * params.stretchY;
+            animationState.scaleX = animationState.startScaleX + (actualStretchX - animationState.startScaleX) * easedT;
+            animationState.scaleY = animationState.startScaleY + (actualStretchY - animationState.startScaleY) * easedT;
+            
+            // 临时切换到当前预设以更新变换
+            const originalIndex = currentPresetIndex;
+            currentPresetIndex = presetIndex;
+            setTransform(animationState.scaleX, animationState.scaleY);
+            currentPresetIndex = originalIndex;
+            
+            animationState.rafId = requestAnimationFrame(() => animate(presetIndex));
+          } else {
+            // 拉伸结束，进入物理弹簧阶段，初始速度为0
+            const actualStretchX = imageSettings.imageWidth * params.stretchX;
+            const actualStretchY = imageSettings.imageHeight * params.stretchY;
+            animationState.scaleX = actualStretchX;
+            animationState.scaleY = actualStretchY;
+            animationState.velocityX = 0;
+            animationState.velocityY = 0;
+            
+            // 临时切换到当前预设以更新变换
+            const originalIndex = currentPresetIndex;
+            currentPresetIndex = presetIndex;
+            setTransform(animationState.scaleX, animationState.scaleY);
+            currentPresetIndex = originalIndex;
+            
+            animationState.releasePhase = 'spring';
+            animationState.stretchEndTime = now;
+            animationState.rafId = requestAnimationFrame(() => animate(presetIndex));
+          }
+        } else if (animationState.releasePhase === 'spring') {
+          // 计算时间步长（秒）
+          const dt = (now - animationState.stretchEndTime) / 1000;
+          animationState.stretchEndTime = now; // 更新上次时间
+
+          if (dt <= 0) {
+            animationState.rafId = requestAnimationFrame(() => animate(presetIndex));
+            return;
+          }
+
+          // 执行物理积分，传入质量、时间缩放 (重力已移除)
+          const result = physicsStep(
+            dt, animationState.scaleX, animationState.scaleY, imageSettings.imageWidth, imageSettings.imageHeight,
+            params.elasticIntensity, params.friction, params.mass, params.timeScale,
+            animationState.velocityX, animationState.velocityY
+          );
+          animationState.scaleX = result.x;
+          animationState.scaleY = result.y;
+          animationState.velocityX = result.vx;
+          animationState.velocityY = result.vy;
+
+          // 临时切换到当前预设以更新变换
+          const originalIndex = currentPresetIndex;
+          currentPresetIndex = presetIndex;
+          setTransform(animationState.scaleX, animationState.scaleY);
+          currentPresetIndex = originalIndex;
+
+          // 收敛判定：位移和速度都很小
+          const eps = 1e-4;
+          if (Math.abs(animationState.scaleX - imageSettings.imageWidth) < eps && Math.abs(animationState.scaleY - imageSettings.imageHeight) < eps &&
+              Math.abs(animationState.velocityX) < eps && Math.abs(animationState.velocityY) < eps) {
+            // 完全静止，结束动画
+            animationState.scaleX = imageSettings.imageWidth;
+            animationState.scaleY = imageSettings.imageHeight;
+            
+            // 临时切换到当前预设以更新变换
+            const originalIndex = currentPresetIndex;
+            currentPresetIndex = presetIndex;
+            setTransform(animationState.scaleX, animationState.scaleY);
+            currentPresetIndex = originalIndex;
+            
+            animationState.rafId = null;
+            animationState.animType = null;
+            animationState.releasePhase = null;
+            animationState.isRebounding = false; // 回弹结束
+          } else {
+            animationState.rafId = requestAnimationFrame(() => animate(presetIndex));
+          }
+        }
+      }
+    }
+
+    // 音频设置相关
+    let audioSettings = { ...presets[currentPresetIndex].audioSettings };
+
+    let isAudioPlaying = false;
+
+    const audioSettingsBtn = document.getElementById('audioSettingsBtn');
+    const audioSettingsWindow = document.getElementById('audioSettingsWindow');
+    const closeAudioSettingsBtn = document.getElementById('closeAudioSettingsBtn');
+    const volumeSlider = document.getElementById('volumeSlider');
+    const volumeValue = document.getElementById('volumeValue');
+    const playModeSelect = document.getElementById('playModeSelect');
+    const audioFileSelect = document.getElementById('audioFileSelect');
+    const customAudioInput = document.getElementById('customAudioInput');
+    const testAudioBtn = document.getElementById('testAudioBtn');
+    const audioCompleteCheckbox = document.getElementById('audioCompleteCheckbox');
+    
+    // 点击设置相关元素
+    const clickSettingsBtn = document.getElementById('clickSettingsBtn');
+    const clickSettingsWindow = document.getElementById('clickSettingsWindow');
+    const closeClickSettingsBtn = document.getElementById('closeClickSettingsBtn');
+    const preClickToggle = document.getElementById('preClickToggle');
+    const audioCompleteClickToggle = document.getElementById('audioCompleteClickToggle');
+    const pressAutoTriggerToggle = document.getElementById('pressAutoTriggerToggle');
+
+    function updateAudioSettings() {
+      const audio = document.getElementById('clickSound');
+      if (audio) {
+        audio.volume = audioSettings.volume;
+        audio.src = audioSettings.audioFile;
+      }
+      // 保存到当前预设
+      presets[currentPresetIndex].audioSettings = { ...audioSettings };
+    }
+
+    // Web Audio API 上下文
+    let audioContext = null;
+    let audioBuffer = null;
+    let sourceNode = null;
+    let gainNode = null;
+
+    // 初始化Web Audio API
+    function initAudioContext() {
+      if (!audioContext) {
+        try {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          console.log('Audio context created');
+        } catch (e) {
+          console.log('Error creating audio context:', e);
+        }
+      } else {
+        // 检查并恢复音频上下文状态
+        if (audioContext.state === 'suspended') {
+          audioContext.resume().then(() => {
+            console.log('Audio context resumed');
+          }).catch(err => {
+            console.log('Error resuming audio context:', err);
+          });
+        }
+      }
+    }
+
+    // 加载音频文件到缓冲区
+    function loadAudioBuffer(url) {
+      return new Promise((resolve, reject) => {
+        initAudioContext();
+        if (!audioContext) {
+          reject(new Error('No audio context'));
+          return;
+        }
+        
+        const request = new XMLHttpRequest();
+        request.open('GET', url, true);
+        request.responseType = 'arraybuffer';
+        request.onload = function() {
+          if (request.status === 200) {
+            audioContext.decodeAudioData(request.response, function(buffer) {
+              audioBuffer = buffer;
+              resolve(buffer);
+            }, function(error) {
+              reject(error);
+            });
+          } else {
+            reject(new Error('Failed to load audio file: ' + request.status));
+          }
+        };
+        request.onerror = function() {
+          reject(new Error('Network error'));
+        };
+        request.send();
+      });
+    }
+
+    // 播放音频（使用Web Audio API实现速度控制）
+    function playAudioWithSpeed(presetIndex) {
+      initAudioContext();
+      
+      // 获取当前预设的音频速度参数
+      const preset = presets[presetIndex];
+      const currentAudioSpeed = preset.params.audioSpeed;
+      const currentPreservePitch = preset.params.preservePitch;
+      const currentAudioFile = preset.audioSettings.audioFile;
+      
+      // 强制使用Web Audio API，确保速度调整正确
+      loadAudioBuffer(currentAudioFile).then(() => {
+        playAudioBuffer(currentAudioSpeed);
+      }).catch(err => {
+        isAudioPlaying = false;
+        // 加载失败时使用备用方案
+        fallbackPlayAudio(currentAudioSpeed, currentPreservePitch, currentAudioFile);
+      });
+    }
+
+    // 备用音频播放方案（使用HTML5 Audio元素）
+    // 存储多个音频元素用于叠加播放
+    let activeAudioElements = [];
+
+    function fallbackPlayAudio(audioSpeed, preservePitch = true, audioFile = audioSettings.audioFile) {
+      const audio = document.getElementById('clickSound');
+      if (audio) {
+        // 根据播放模式执行不同的逻辑
+        if (audioSettings.playbackMode === 'switch') {
+          // 切换播放模式：重置当前音频
+          isAudioPlaying = true;
+          audio.currentTime = 0;
+          audio.volume = audioSettings.volume;
+          audio.src = audioFile;
+          
+          // 设置音频播放速度和保持音调
+          audio.playbackRate = audioSpeed;
+          audio.preservesPitch = preservePitch;
+          
+          audio.play().catch(err => {
+            isAudioPlaying = false;
+          });
+          audio.onended = function() {
+            isAudioPlaying = false;
+          };
+        } else if (audioSettings.playbackMode === 'overlay') {
+          // 叠加播放模式：创建新的音频元素
+          const newAudio = new Audio(audioFile);
+          newAudio.volume = audioSettings.volume;
+          newAudio.playbackRate = audioSpeed;
+          newAudio.preservesPitch = preservePitch;
+          newAudio.play().catch(err => {
+            // 忽略播放错误
+          });
+          // 添加到活跃音频元素列表
+          activeAudioElements.push(newAudio);
+          newAudio.onended = function() {
+            // 从活跃列表中移除
+            const index = activeAudioElements.indexOf(newAudio);
+            if (index > -1) {
+              activeAudioElements.splice(index, 1);
+            }
+            // 只有当没有活跃音频元素时才设置isAudioPlaying为false
+            if (activeAudioElements.length === 0) {
+              isAudioPlaying = false;
+            }
+          };
+        } else if (audioSettings.playbackMode === 'sequential') {
+          // 顺序播放模式：只有在音频未播放时才播放
+          if (isAudioPlaying) {
+            return;
+          }
+          isAudioPlaying = true;
+          audio.currentTime = 0;
+          audio.volume = audioSettings.volume;
+          audio.src = audioFile;
+          
+          // 设置音频播放速度和保持音调
+          audio.playbackRate = audioSpeed;
+          audio.preservesPitch = preservePitch;
+          
+          audio.play().catch(err => {
+            isAudioPlaying = false;
+          });
+          audio.onended = function() {
+            isAudioPlaying = false;
+          };
+        }
+      }
+    }
+
+    // 播放音频缓冲区
+    function playAudioBuffer(audioSpeed) {
+      if (!audioBuffer || !audioContext) {
+        fallbackPlayAudio(audioSpeed);
+        return;
+      }
+      
+      // 检查音频上下文状态
+      if (audioContext.state === 'suspended') {
+        audioContext.resume().then(() => {
+          playAudioBufferInternal(audioSpeed);
+        }).catch(err => {
+          fallbackPlayAudio(audioSpeed);
+        });
+      } else {
+        playAudioBufferInternal(audioSpeed);
+      }
+    }
+
+    // 存储多个音频源用于叠加播放
+    let activeAudioSources = [];
+
+    function playAudioBufferInternal(audioSpeed) {
+      // 根据播放模式执行不同的逻辑
+      if (audioSettings.playbackMode === 'switch') {
+        // 切换播放模式：停止之前的播放
+        activeAudioSources.forEach(source => {
+          try {
+            source.stop();
+          } catch (e) {
+            // 忽略停止错误
+          }
+        });
+        activeAudioSources = [];
+        isAudioPlaying = true;
+      } else if (audioSettings.playbackMode === 'overlay') {
+        // 叠加播放模式：不停止之前的播放，直接创建新的音频源
+        // 不设置isAudioPlaying为true，因为可能有多个音频源同时播放
+      } else if (audioSettings.playbackMode === 'sequential') {
+        // 顺序播放模式：只有在音频未播放时才播放
+        if (isAudioPlaying) {
+          return;
+        }
+        isAudioPlaying = true;
+      }
+      
+      try {
+        // 创建音频源
+        const newSourceNode = audioContext.createBufferSource();
+        newSourceNode.buffer = audioBuffer;
+        
+        // 设置音频播放速度
+        newSourceNode.playbackRate.value = audioSpeed;
+        
+        // 创建增益节点控制音量
+        if (!gainNode) {
+          gainNode = audioContext.createGain();
+          gainNode.connect(audioContext.destination);
+        }
+        gainNode.gain.value = audioSettings.volume;
+        
+        // 连接节点
+        newSourceNode.connect(gainNode);
+        
+        // 播放音频
+        newSourceNode.start();
+        
+        // 添加到活跃音频源列表
+        activeAudioSources.push(newSourceNode);
+        
+        // 监听播放结束
+        newSourceNode.onended = function() {
+          // 从活跃列表中移除
+          const index = activeAudioSources.indexOf(newSourceNode);
+          if (index > -1) {
+            activeAudioSources.splice(index, 1);
+          }
+          // 只有当没有活跃音频源时才设置isAudioPlaying为false
+          if (activeAudioSources.length === 0) {
+            isAudioPlaying = false;
+          }
+        };
+      } catch (e) {
+        isAudioPlaying = false;
+        // 出错时使用备用方案
+        fallbackPlayAudio(audioSpeed);
+      }
+    }
+
+    function showAudioSettings() {
+      audioSettingsWindow.classList.add('visible');
+      volumeSlider.value = audioSettings.volume * 100;
+      volumeValue.textContent = Math.round(audioSettings.volume * 100);
+      playModeSelect.value = audioSettings.playMode;
+      audioFileSelect.value = audioSettings.audioFile;
+      // 设置音频播放模式单选按钮
+      document.getElementById('audioSwitchRadio').checked = audioSettings.playbackMode === 'switch';
+      document.getElementById('audioOverlayRadio').checked = audioSettings.playbackMode === 'overlay';
+      document.getElementById('audioSequentialRadio').checked = audioSettings.playbackMode === 'sequential';
+    }
+
+    function hideAudioSettings() {
+      audioSettingsWindow.classList.remove('visible');
+    }
+
+    // 点击设置窗口
+    function showClickSettings() {
+      clickSettingsWindow.classList.add('visible');
+      preClickToggle.checked = preClickEnabled;
+      audioCompleteClickToggle.checked = audioCompleteClickEnabled;
+      pressAutoTriggerToggle.checked = pressAutoTriggerEnabled;
+    }
+
+    function hideClickSettings() {
+      clickSettingsWindow.classList.remove('visible');
+    }
+
+    audioSettingsBtn.addEventListener('click', showAudioSettings);
+    closeAudioSettingsBtn.addEventListener('click', hideAudioSettings);
+    clickSettingsBtn.addEventListener('click', showClickSettings);
+    closeClickSettingsBtn.addEventListener('click', hideClickSettings);
+    
+    // 图片设置相关元素
+    const imageSettingsBtn = document.getElementById('imageSettingsBtn');
+    const imageSettingsWindow = document.getElementById('imageSettingsWindow');
+    const closeImageSettingsBtn = document.getElementById('closeImageSettingsBtn');
+    const imageFileSelect = document.getElementById('imageFileSelect');
+    const customImageInput = document.getElementById('customImageInput');
+    const imageWidthSlider = document.getElementById('imageWidthSlider');
+    const imageWidthValue = document.getElementById('imageWidthValue');
+    const imageHeightSlider = document.getElementById('imageHeightSlider');
+    const imageHeightValue = document.getElementById('imageHeightValue');
+    const imageStandardizeToggle = document.getElementById('imageStandardizeToggle');
+    const imageBorderSelect = document.getElementById('imageBorderSelect');
+    const imageShadowToggle = document.getElementById('imageShadowToggle');
+    
+    // 图片设置变量
+    let imageSettings = { ...presets[currentPresetIndex].imageSettings };
+    
+    // 容器大小设置变量
+    let containerSettings = {
+      width: 100,
+      height: 44
+    };
+    
+    // 图片设置窗口
+    function showImageSettings() {
+      imageSettingsWindow.classList.add('visible');
+      imageFileSelect.value = imageSettings.imageFile;
+      imageWidthSlider.value = imageSettings.imageWidth;
+      imageWidthValue.textContent = imageSettings.imageWidth.toFixed(2);
+      imageHeightSlider.value = imageSettings.imageHeight;
+      imageHeightValue.textContent = imageSettings.imageHeight.toFixed(2);
+      imageStandardizeToggle.checked = imageSettings.standardize;
+      imageBorderSelect.value = imageSettings.borderStyle;
+      imageShadowToggle.checked = imageSettings.shadowEnabled;
+      document.getElementById('imageRotationValue').textContent = imageSettings.rotation;
+      document.getElementById('customRotationInput').value = imageSettings.rotation;
+      document.getElementById('imageFlipVerticalToggle').checked = imageSettings.flipVertical;
+      document.getElementById('imageFlipHorizontalToggle').checked = imageSettings.flipHorizontal;
+      document.getElementById('customAnchorToggle').checked = imageSettings.showAnchor;
+    }
+    
+    function hideImageSettings() {
+      imageSettingsWindow.classList.remove('visible');
+    }
+    
+    // 锚点拖动相关变量
+    let isAnchorDragging = false;
+    let anchorElement = null;
+    let anchorStartX = 0;
+    let anchorStartY = 0;
+    
+    function updateImageSettings() {
+      // 获取当前选中的图片元素
+      const image = document.querySelector(`.clickable-img[data-index="${currentPresetIndex}"]`);
+      if (image) {
+        // 获取当前预设的设置
+        const preset = presets[currentPresetIndex];
+        
+        // 更新预设设置为当前imageSettings
+        preset.imageSettings = { ...imageSettings };
+        
+        // 使用更新后的设置
+        const presetImageSettings = preset.imageSettings;
+        
+        // 更新图片源
+        image.src = presetImageSettings.imageFile;
+        
+        // 设置transform-origin
+        if (presetImageSettings.showAnchor || presetImageSettings.useCustomAnchor) {
+          image.style.transformOrigin = `${presetImageSettings.anchorX * 100}% ${presetImageSettings.anchorY * 100}%`;
+        } else {
+          image.style.transformOrigin = 'center center';
+        }
+        
+        // 计算变换
+        const flipX = presetImageSettings.flipHorizontal ? -1 : 1;
+        const flipY = presetImageSettings.flipVertical ? -1 : 1;
+        const transform = `translate(${presetImageSettings.positionX}px, ${presetImageSettings.positionY}px) rotate(${presetImageSettings.rotation}deg) scaleX(${presetImageSettings.imageWidth * flipX}) scaleY(${presetImageSettings.imageHeight * flipY})`;
+        
+        // 更新图片变换
+        image.style.transform = transform;
+        
+        // 同步更新动画变量
+        scaleX = presetImageSettings.imageWidth;
+        scaleY = presetImageSettings.imageHeight;
+        
+        // 更新边框样式
+        if (presetImageSettings.borderStyle === 'none') {
+          image.style.border = 'none';
+        } else if (presetImageSettings.borderStyle === 'solid') {
+          image.style.border = '3px solid white';
+        } else if (presetImageSettings.borderStyle === 'dashed') {
+          image.style.border = '3px dashed white';
+        }
+        
+        // 更新阴影效果
+        if (presetImageSettings.shadowEnabled) {
+          image.style.boxShadow = '0 18px 28px -16px #0d2c3e';
+        } else {
+          image.style.boxShadow = 'none';
+        }
+        
+        // 更新光标样式
+        if (presetImageSettings.customPosition) {
+          image.style.cursor = 'move';
+        } else {
+          image.style.cursor = 'pointer';
+        }
+        
+        // 显示/隐藏锚点
+        updateAnchorDisplay();
+      }
+    }
+    
+    // 更新锚点显示
+    function updateAnchorDisplay() {
+      // 获取当前选中的图片元素
+      const image = document.querySelector(`.clickable-img[data-index="${currentPresetIndex}"]`);
+      if (!image) return;
+      
+      const imageWrapper = document.getElementById('imageContainer');
+      
+      // 清除现有的锚点
+      const existingAnchor = imageWrapper.querySelector('.custom-anchor');
+      if (existingAnchor) {
+        existingAnchor.remove();
+      }
+      
+      // 显示锚点
+      if (imageSettings.showAnchor) {
+        const imageRect = image.getBoundingClientRect();
+        const wrapperRect = imageWrapper.getBoundingClientRect();
+        const imageItem = image.parentElement;
+        const itemRect = imageItem.getBoundingClientRect();
+        
+        // 计算锚点在wrapper中的位置
+        const anchorX = itemRect.left - wrapperRect.left + (imageRect.width * imageSettings.anchorX) + (imageSettings.positionX || 0) + (itemRect.width - imageRect.width) / 2;
+        const anchorY = itemRect.top - wrapperRect.top + (imageRect.height * imageSettings.anchorY) + (imageSettings.positionY || 0) + (itemRect.height - imageRect.height) / 2;
+        
+        createAnchor(imageWrapper, anchorX, anchorY);
+      }
+    }
+    
+    // 创建锚点
+    function createAnchor(container, x, y) {
+      const anchor = document.createElement('div');
+      anchor.className = 'custom-anchor';
+      anchor.style.position = 'absolute';
+      anchor.style.width = '16px';
+      anchor.style.height = '16px';
+      anchor.style.backgroundColor = '#ff6b6b';
+      anchor.style.border = '2px solid white';
+      anchor.style.borderRadius = '50%';
+      anchor.style.zIndex = '10';
+      anchor.style.left = `${x - 8}px`; // 8是锚点半径
+      anchor.style.top = `${y - 8}px`;
+      anchor.style.cursor = 'move';
+      anchor.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+      
+      // 添加拖动事件
+      anchor.addEventListener('mousedown', startAnchorDrag);
+      anchor.addEventListener('touchstart', startAnchorDrag, { passive: false });
+      
+      container.appendChild(anchor);
+    }
+    
+    // 开始拖动锚点
+    function startAnchorDrag(e) {
+      e.preventDefault();
+      isAnchorDragging = true;
+      anchorElement = this;
+      const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+      const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+      anchorStartX = clientX;
+      anchorStartY = clientY;
+    }
+    
+    // 处理锚点拖动移动
+    function handleAnchorMove(e) {
+      if (isAnchorDragging && anchorElement) {
+        e.preventDefault();
+        const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+        const clientY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+        const deltaX = clientX - anchorStartX;
+        const deltaY = clientY - anchorStartY;
+        
+        // 更新锚点位置
+        const currentLeft = parseInt(anchorElement.style.left) || 0;
+        const currentTop = parseInt(anchorElement.style.top) || 0;
+        anchorElement.style.left = `${currentLeft + deltaX}px`;
+        anchorElement.style.top = `${currentTop + deltaY}px`;
+        
+        // 更新起始位置
+        anchorStartX = clientX;
+        anchorStartY = clientY;
+        
+        // 更新锚点相对位置
+        updateAnchorPosition();
+      }
+    }
+    
+    // 更新锚点相对位置
+    function updateAnchorPosition() {
+      if (anchorElement) {
+        const image = document.getElementById('soundImage');
+        const imageWrapper = image.parentElement;
+        const imageRect = image.getBoundingClientRect();
+        const anchorRect = anchorElement.getBoundingClientRect();
+        const wrapperRect = imageWrapper.getBoundingClientRect();
+        
+        // 计算图片在wrapper中的相对位置
+        const imageLeft = (wrapperRect.width - imageRect.width) / 2;
+        
+        // 计算锚点在图片内的相对位置（0-1之间）
+        const relativeX = (anchorRect.left - wrapperRect.left - imageLeft - (imageSettings.positionX || 0)) / imageRect.width;
+        const relativeY = (anchorRect.top - wrapperRect.top - (wrapperRect.height - imageRect.height) / 2 - (imageSettings.positionY || 0)) / imageRect.height;
+        
+        // 限制在0-1范围内
+        imageSettings.anchorX = Math.max(0, Math.min(1, relativeX));
+        imageSettings.anchorY = Math.max(0, Math.min(1, relativeY));
+        
+        // 更新transform-origin
+        image.style.transformOrigin = `${imageSettings.anchorX * 100}% ${imageSettings.anchorY * 100}%`;
+      }
+    }
+    
+    // 结束锚点拖动
+    function endAnchorDrag(e) {
+      if (isAnchorDragging) {
+        isAnchorDragging = false;
+        anchorElement = null;
+      }
+    }
+    
+    imageSettingsBtn.addEventListener('click', showImageSettings);
+    closeImageSettingsBtn.addEventListener('click', hideImageSettings);
+    
+    // 图片文件选择事件
+    imageFileSelect.addEventListener('change', function() {
+      imageSettings.imageFile = this.value;
+      updateImageSettings();
+    });
+    
+    // 自定义图片上传事件
+    customImageInput.addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          imageSettings.imageFile = e.target.result;
+          updateImageSettings();
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+    
+    // 图片宽度滑块事件
+    imageWidthSlider.addEventListener('input', function() {
+      const value = parseFloat(this.value);
+      imageSettings.imageWidth = value;
+      imageWidthValue.textContent = value.toFixed(2);
+      
+      // 如果启用了标准化，同步高度
+      if (imageSettings.standardize) {
+        imageSettings.imageHeight = value;
+        imageHeightSlider.value = value;
+        imageHeightValue.textContent = value.toFixed(2);
+      }
+      
+      updateImageSettings();
+    });
+    
+    // 图片高度滑块事件
+    imageHeightSlider.addEventListener('input', function() {
+      const value = parseFloat(this.value);
+      imageSettings.imageHeight = value;
+      imageHeightValue.textContent = value.toFixed(2);
+      
+      // 如果启用了标准化，同步宽度
+      if (imageSettings.standardize) {
+        imageSettings.imageWidth = value;
+        imageWidthSlider.value = value;
+        imageWidthValue.textContent = value.toFixed(2);
+      }
+      
+      updateImageSettings();
+    });
+    
+    // 标准化切换事件
+    imageStandardizeToggle.addEventListener('change', function() {
+      imageSettings.standardize = this.checked;
+      if (this.checked) {
+        // 启用标准化时，将高度同步为宽度的值
+        imageSettings.imageHeight = imageSettings.imageWidth;
+        imageHeightSlider.value = imageSettings.imageWidth;
+        imageHeightValue.textContent = imageSettings.imageWidth.toFixed(2);
+      }
+      updateImageSettings();
+    });
+    
+    // 边框样式选择事件
+    imageBorderSelect.addEventListener('change', function() {
+      imageSettings.borderStyle = this.value;
+      updateImageSettings();
+    });
+    
+    // 阴影效果切换事件
+    imageShadowToggle.addEventListener('change', function() {
+      imageSettings.shadowEnabled = this.checked;
+      updateImageSettings();
+    });
+    
+    // 旋转按钮事件
+    document.querySelectorAll('.rotation-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        const angle = parseInt(this.dataset.angle);
+        imageSettings.rotation = (imageSettings.rotation + angle) % 360;
+        if (imageSettings.rotation < 0) imageSettings.rotation += 360;
+        document.getElementById('imageRotationValue').textContent = imageSettings.rotation;
+        document.getElementById('customRotationInput').value = imageSettings.rotation;
+        updateImageSettings();
+      });
+    });
+    
+    // 自定义旋转输入事件
+    document.getElementById('customRotationInput').addEventListener('input', function() {
+      let angle = parseInt(this.value);
+      if (isNaN(angle)) angle = 0;
+      angle = angle % 360;
+      if (angle < 0) angle += 360;
+      imageSettings.rotation = angle;
+      document.getElementById('imageRotationValue').textContent = angle;
+      this.value = angle;
+      updateImageSettings();
+    });
+    
+    // 上下颠倒切换事件
+    document.getElementById('imageFlipVerticalToggle').addEventListener('change', function() {
+      imageSettings.flipVertical = this.checked;
+      updateImageSettings();
+    });
+    
+    // 镜像旋转切换事件
+    document.getElementById('imageFlipHorizontalToggle').addEventListener('change', function() {
+      imageSettings.flipHorizontal = this.checked;
+      updateImageSettings();
+    });
+    
+    // 自定义位置切换事件（在主界面）
+    document.getElementById('imagePositionToggle').addEventListener('change', function() {
+      // 更新当前预设的customPosition属性
+      if (currentPresetIndex !== undefined && currentPresetIndex < presets.length) {
+        presets[currentPresetIndex].imageSettings.customPosition = this.checked;
+        // 同时更新全局imageSettings以确保界面更新
+        imageSettings = { ...presets[currentPresetIndex].imageSettings };
+        updateImageSettings();
+      }
+    });
+    
+    // 显示锚点切换事件
+    document.getElementById('customAnchorToggle').addEventListener('change', function() {
+      imageSettings.showAnchor = this.checked;
+      // 如果关闭锚点显示且未保存锚点设置，恢复默认锚点
+      if (!this.checked && !imageSettings.useCustomAnchor) {
+        imageSettings.anchorX = 0.5;
+        imageSettings.anchorY = 1.0;
+      }
+      updateImageSettings();
+    });
+    
+    // 调节大小按钮事件
+    document.getElementById('customAdjustBtn').addEventListener('click', function() {
+      // 创建调节窗口
+      const adjustWindow = document.createElement('div');
+      adjustWindow.className = 'audio-settings-window visible';
+      adjustWindow.style.zIndex = '1001';
+      adjustWindow.innerHTML = `
+        <div class="audio-settings-content">
+          <div class="audio-settings-header">
+            <h4>⚙️ 调节大小</h4>
+            <button type="button" class="close-btn">×</button>
+          </div>
+          <div class="audio-settings-body">
+            <div class="audio-setting-item">
+              <label>图片容器宽度 <span id="wrapperWidthValue">${containerSettings.width}</span>%</label>
+              <input type="range" id="wrapperWidthSlider" min="1" max="300" step="1" value="${containerSettings.width}">
+            </div>
+            <div class="audio-setting-item">
+              <label>图片容器高度 <span id="wrapperHeightValue">${containerSettings.height}</span>%</label>
+              <input type="range" id="wrapperHeightSlider" min="1" max="300" step="1" value="${containerSettings.height}">
+            </div>
+            <div class="audio-setting-item">
+              <button type="button" id="resetSizeBtn" class="test-audio-btn">恢复初始数值</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(adjustWindow);
+      
+      // 关闭按钮事件
+      adjustWindow.querySelector('.close-btn').addEventListener('click', function() {
+        document.body.removeChild(adjustWindow);
+      });
+      
+      // 点击窗口外部关闭
+      adjustWindow.addEventListener('click', function(e) {
+        if (e.target === adjustWindow) {
+          document.body.removeChild(adjustWindow);
+        }
+      });
+      
+      // 宽度滑块事件
+      const wrapperWidthSlider = adjustWindow.querySelector('#wrapperWidthSlider');
+      const wrapperWidthValue = adjustWindow.querySelector('#wrapperWidthValue');
+      const imageWrapper = document.querySelector('.image-wrapper');
+      const clickableImg = document.querySelector('.clickable-img');
+      
+      // 初始化宽度设置
+      const initialWidth = containerSettings.width;
+      // 使用margin-left和margin-right实现从中心向左右两边同时增加宽度
+      const margin = (initialWidth - 100) / 2;
+      // 使用内联样式设置宽度和边距
+      imageWrapper.setAttribute('style', `
+        margin-left: -${margin}%;
+        margin-right: -${margin}%;
+        width: ${initialWidth}%;
+        height: ${containerSettings.height}vh;
+        background: #e3ecf3;
+        border-radius: 32px;
+        padding: 22px 22px 18px;
+        box-shadow: inset 0 2px 8px rgba(30, 50, 70, 0.1), 0 12px 22px -14px #1e3b4e;
+        margin-bottom: 28px;
+        position: relative;
+      `);
+      
+      wrapperWidthSlider.addEventListener('input', function() {
+        const width = this.value;
+        wrapperWidthValue.textContent = width;
+        // 使用margin-left和margin-right实现从中心向左右两边同时增加宽度
+        const margin = (width - 100) / 2;
+        // 使用内联样式设置宽度和边距
+        imageWrapper.setAttribute('style', `
+          margin-left: -${margin}%;
+          margin-right: -${margin}%;
+          width: ${width}%;
+          height: ${containerSettings.height}vh;
+          background: #e3ecf3;
+          border-radius: 32px;
+          padding: 22px 22px 18px;
+          box-shadow: inset 0 2px 8px rgba(30, 50, 70, 0.1), 0 12px 22px -14px #1e3b4e;
+          margin-bottom: 28px;
+          position: relative;
+        `);
+        // 保存设置
+        containerSettings.width = parseInt(width);
+      });
+      
+      // 高度滑块事件
+      const wrapperHeightSlider = adjustWindow.querySelector('#wrapperHeightSlider');
+      const wrapperHeightValue = adjustWindow.querySelector('#wrapperHeightValue');
+      
+      // 初始化高度设置
+      const initialHeight = containerSettings.height;
+      // 获取当前的宽度和边距设置
+      const currentWidth = containerSettings.width;
+      const currentMargin = (currentWidth - 100) / 2;
+      // 使用内联样式设置高度
+      imageWrapper.setAttribute('style', `
+        margin-left: -${currentMargin}%;
+        margin-right: -${currentMargin}%;
+        width: ${currentWidth}%;
+        height: ${initialHeight}vh;
+        background: #e3ecf3;
+        border-radius: 32px;
+        padding: 22px 22px 18px;
+        box-shadow: inset 0 2px 8px rgba(30, 50, 70, 0.1), 0 12px 22px -14px #1e3b4e;
+        margin-bottom: 28px;
+        position: relative;
+      `);
+      
+      wrapperHeightSlider.addEventListener('input', function() {
+        const height = this.value;
+        wrapperHeightValue.textContent = height + '%';
+        // 获取当前的宽度和边距设置
+        const currentWidth = containerSettings.width;
+        const currentMargin = (currentWidth - 100) / 2;
+        // 使用内联样式设置高度
+        imageWrapper.setAttribute('style', `
+          margin-left: -${currentMargin}%;
+          margin-right: -${currentMargin}%;
+          width: ${currentWidth}%;
+          height: ${height}vh;
+          background: #e3ecf3;
+          border-radius: 32px;
+          padding: 22px 22px 18px;
+          box-shadow: inset 0 2px 8px rgba(30, 50, 70, 0.1), 0 12px 22px -14px #1e3b4e;
+          margin-bottom: 28px;
+          position: relative;
+        `);
+        // 保存设置
+        containerSettings.height = parseInt(height);
+      });
+      
+      // 恢复初始数值按钮事件
+      adjustWindow.querySelector('#resetSizeBtn').addEventListener('click', function() {
+        // 恢复初始数值
+        const initialWidth = 100;
+        const initialHeight = 44;
+        
+        wrapperWidthSlider.value = initialWidth;
+        wrapperWidthValue.textContent = initialWidth;
+        wrapperHeightSlider.value = initialHeight;
+        wrapperHeightValue.textContent = initialHeight + '%';
+        
+        // 重置样式
+        const margin = (initialWidth - 100) / 2;
+        // 使用内联样式重置所有设置
+        imageWrapper.setAttribute('style', `
+          margin-left: -${margin}%;
+          margin-right: -${margin}%;
+          width: ${initialWidth}%;
+          height: ${initialHeight}vh;
+          background: #e3ecf3;
+          border-radius: 32px;
+          padding: 22px 22px 18px;
+          box-shadow: inset 0 2px 8px rgba(30, 50, 70, 0.1), 0 12px 22px -14px #1e3b4e;
+          margin-bottom: 28px;
+          position: relative;
+        `);
+        // 确保图片不会跟随容器变宽
+        if (clickableImg) {
+          clickableImg.style.width = '100%';
+          clickableImg.style.maxWidth = '460px';
+          clickableImg.style.margin = '0 auto';
+        }
+        
+        // 保存初始设置
+        containerSettings.width = initialWidth;
+        containerSettings.height = initialHeight;
+      });
+    });
+    
+    // 锚点预设位置按钮事件
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        const preset = this.dataset.preset;
+        switch(preset) {
+          case 'top':
+            imageSettings.anchorX = 0.5;
+            imageSettings.anchorY = 0;
+            break;
+          case 'bottom':
+            imageSettings.anchorX = 0.5;
+            imageSettings.anchorY = 1;
+            break;
+          case 'left':
+            imageSettings.anchorX = 0;
+            imageSettings.anchorY = 0.5;
+            break;
+          case 'right':
+            imageSettings.anchorX = 1;
+            imageSettings.anchorY = 0.5;
+            break;
+          case 'center':
+            imageSettings.anchorX = 0.5;
+            imageSettings.anchorY = 0.5;
+            break;
+        }
+        updateImageSettings();
+      });
+    });
+    
+    // 保存锚点按钮事件
+    document.getElementById('saveAnchorBtn').addEventListener('click', function() {
+      // 保存当前锚点设置
+      // 自动关闭「显示锚点」复选框
+      const customAnchorToggle = document.getElementById('customAnchorToggle');
+      customAnchorToggle.checked = false;
+      imageSettings.showAnchor = false;
+      imageSettings.useCustomAnchor = true; // 启用自定义锚点位置
+      updateImageSettings();
+    });
+    
+    // 点击设置开关事件
+    preClickToggle.addEventListener('change', function() {
+      preClickEnabled = this.checked;
+      console.log('预点击开关:', preClickEnabled);
+    });
+    
+    audioCompleteClickToggle.addEventListener('change', function() {
+      audioCompleteClickEnabled = this.checked;
+      console.log('音频播放完成后才能点击开关:', audioCompleteClickEnabled);
+    });
+    
+    pressAutoTriggerToggle.addEventListener('change', function() {
+      pressAutoTriggerEnabled = this.checked;
+      console.log('按下自动触发开关:', pressAutoTriggerEnabled);
+    });
+
+    volumeSlider.addEventListener('input', function() {
+      const volume = parseFloat(this.value) / 100;
+      audioSettings.volume = volume;
+      volumeValue.textContent = Math.round(volume * 100);
+      updateAudioSettings();
+      // 更新增益节点的音量
+      if (gainNode) {
+        gainNode.gain.value = volume;
+      }
+    });
+
+    playModeSelect.addEventListener('change', function() {
+      audioSettings.playMode = this.value;
+    });
+
+    audioFileSelect.addEventListener('change', function() {
+      audioSettings.audioFile = this.value;
+      updateAudioSettings();
+      // 重新加载音频缓冲区
+      audioBuffer = null;
+    });
+    
+    // 自定义音频上传事件
+    customAudioInput.addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          audioSettings.audioFile = e.target.result;
+          updateAudioSettings();
+          // 重新加载音频缓冲区
+          audioBuffer = null;
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    testAudioBtn.addEventListener('click', function() {
+      playAudioWithSpeed(currentPresetIndex);
+    });
+    
+    // 音频播放模式单选按钮事件
+    document.getElementById('audioSwitchRadio').addEventListener('change', function() {
+      if (this.checked) {
+        audioSettings.playbackMode = 'switch';
+        console.log('播放模式: 音频切换模式（打断重放）');
+      }
+    });
+    
+    document.getElementById('audioOverlayRadio').addEventListener('change', function() {
+      if (this.checked) {
+        audioSettings.playbackMode = 'overlay';
+        console.log('播放模式: 音频叠加重复播放（同步叠加）');
+      }
+    });
+    
+    document.getElementById('audioSequentialRadio').addEventListener('change', function() {
+      if (this.checked) {
+        audioSettings.playbackMode = 'sequential';
+        console.log('播放模式: 单次播放锁定（播放完才可再次播放）');
+      }
+    });
+
+    // 点击窗口外部关闭
+    audioSettingsWindow.addEventListener('click', function(e) {
+      if (e.target === audioSettingsWindow) {
+        hideAudioSettings();
+      }
+    });
+    
+    // 点击设置窗口外部关闭
+    clickSettingsWindow.addEventListener('click', function(e) {
+      if (e.target === clickSettingsWindow) {
+        hideClickSettings();
+      }
+    });
+    
+    // 图片设置窗口外部关闭
+    imageSettingsWindow.addEventListener('click', function(e) {
+      if (e.target === imageSettingsWindow) {
+        hideImageSettings();
+      }
+    });
+
+    // 事件监听
+    function handleDown(e) {
+      e.preventDefault();
+      if (e.type === 'touchstart') e.preventDefault();
+      
+      // 如果是自动触发后的释放，不执行任何操作
+      if (isAutoTriggerRelease) {
+        return;
+      }
+      
+      // 获取当前图片的索引
+      const target = e.target.closest('.clickable-img');
+      if (!target) return;
+      const presetIndex = parseInt(target.dataset.index);
+      const preset = presets[presetIndex];
+      
+      // 检查是否启用了自定义位置模式
+      if (preset.imageSettings.customPosition) {
+        // 开始拖动
+        isDragging = true;
+        const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+        const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+        startX = clientX;
+        startY = clientY;
+        startPositionX = preset.imageSettings.positionX;
+        startPositionY = preset.imageSettings.positionY;
+        // 保存当前拖动的预设索引
+        window.currentDraggingPreset = presetIndex;
+        return;
+      }
+      
+      // 检查是否正在回弹中（预点击开关）
+      if (preClickEnabled && preset.animationState.isRebounding) {
+        pendingClick = true;
+        return;
+      }
+      
+      // 检查音频是否正在播放（音频播放完成后可点击开关）
+      if (audioCompleteClickEnabled && isAudioPlaying) {
+        return; // 完全阻止所有点击反应，直到音频播放完成
+      }
+      
+      // 初始化音频上下文（需要用户交互）
+      initAudioContext();
+      
+      // 播放音频（根据播放模式）- 异步执行以避免阻塞动画
+      if (preset.audioSettings.playMode === 'click' || preset.audioSettings.playMode === 'press') {
+        // 只有在非顺序播放模式或音频未播放时才播放音频
+        if (preset.audioSettings.playbackMode !== 'sequential' || !isAudioPlaying) {
+          // 临时使用当前预设的音频设置播放音频
+          const originalAudioSettings = { ...audioSettings };
+          audioSettings = { ...preset.audioSettings };
+          setTimeout(() => {
+            playAudioWithSpeed(presetIndex);
+            audioSettings = originalAudioSettings;
+          }, 0);
+        }
+      }
+      
+      // 应用规则到当前点击的图片预设
+      const originalIndex = currentPresetIndex;
+      currentPresetIndex = presetIndex;
+      applyAllRulesOnImageClick();
+      currentPresetIndex = originalIndex;
+      
+      // 执行按下动画
+      preset.animationState.isPressed = true;
+      startPressAnimation(presetIndex);
+      
+      // 按下自动触发逻辑
+      if (pressAutoTriggerEnabled) {
+        // 重置自动触发标志
+        isAutoTriggerRelease = false;
+        
+        // 清除之前的计时器
+        if (pressAutoTriggerTimer) {
+          clearTimeout(pressAutoTriggerTimer);
+        }
+        
+        // 设置新的计时器，达到按下时长后自动触发拉伸
+        pressAutoTriggerTimer = setTimeout(() => {
+          // 检查是否仍在按下状态
+          if (preset.animationState.isPressed) {
+            // 确保按下动画已经完成
+            if (preset.animationState.animType === 'press') {
+              stopAnimation(presetIndex);
+              preset.animationState.scaleX = preset.params.pressTargetX;
+              preset.animationState.scaleY = preset.params.pressTargetY;
+              
+              // 临时切换到当前预设以更新变换
+              const originalIndex = currentPresetIndex;
+              currentPresetIndex = presetIndex;
+              setTransform(preset.animationState.scaleX, preset.animationState.scaleY);
+              currentPresetIndex = originalIndex;
+            }
+            // 执行释放动画
+            startReleaseAnimation(presetIndex);
+            // 设置标志，表明这是自动触发的释放
+            isAutoTriggerRelease = true;
+          }
+        }, preset.params.pressDuration);
+      }
+    }
+
+    // 处理拖动移动
+    function handleMove(e) {
+      if (isDragging && window.currentDraggingPreset !== undefined) {
+        e.preventDefault();
+        const presetIndex = window.currentDraggingPreset;
+        const preset = presets[presetIndex];
+        const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+        const clientY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+        const deltaX = clientX - startX;
+        const deltaY = clientY - startY;
+        preset.imageSettings.positionX = startPositionX + deltaX;
+        preset.imageSettings.positionY = startPositionY + deltaY;
+        
+        // 临时切换到当前预设以更新图片设置
+        const originalIndex = currentPresetIndex;
+        currentPresetIndex = presetIndex;
+        imageSettings = { ...preset.imageSettings };
+        updateImageSettings();
+        currentPresetIndex = originalIndex;
+        imageSettings = { ...presets[originalIndex].imageSettings };
+      }
+    }
+
+    // 原始的handleUp函数
+    function handleUp(e) {
+      // 清除自动触发计时器
+      if (pressAutoTriggerTimer) {
+        clearTimeout(pressAutoTriggerTimer);
+        pressAutoTriggerTimer = null;
+      }
+      
+      // 处理拖动结束
+      if (isDragging) {
+        isDragging = false;
+        window.currentDraggingPreset = undefined;
+        return;
+      }
+      
+      // 获取当前图片的索引
+      const target = e.target.closest('.clickable-img');
+      if (!target) return;
+      const presetIndex = parseInt(target.dataset.index);
+      const preset = presets[presetIndex];
+      
+      if (preset.animationState.isPressed) {
+        // 播放音频（根据播放模式）- 异步执行以避免阻塞动画
+        if (preset.audioSettings.playMode === 'release') {
+          // 临时使用当前预设的音频设置播放音频
+          const originalAudioSettings = { ...audioSettings };
+          audioSettings = { ...preset.audioSettings };
+          setTimeout(() => {
+            playAudioWithSpeed(presetIndex);
+            audioSettings = originalAudioSettings;
+          }, 0);
+        }
+        preset.animationState.isPressed = false;
+        startReleaseAnimation(presetIndex);
+      }
+    }
+
+    // 保存原始的handleUp函数
+    const originalHandleUp = handleUp;
+    
+    // 重写handleUp函数，处理自动触发释放
+    handleUp = function(e) {
+      // 清除自动触发计时器
+      if (pressAutoTriggerTimer) {
+        clearTimeout(pressAutoTriggerTimer);
+        pressAutoTriggerTimer = null;
+      }
+      
+      // 处理拖动结束
+      if (isDragging) {
+        isDragging = false;
+        window.currentDraggingPreset = undefined;
+        return;
+      }
+      
+      // 如果是自动触发后的释放，不执行原始的handleUp逻辑
+      if (isAutoTriggerRelease) {
+        // 重置自动触发标志
+        isAutoTriggerRelease = false;
+        return;
+      }
+      
+      originalHandleUp(e);
+    }
+
+    function handleLeave(e) {
+      // 处理拖动结束
+      if (isDragging) {
+        isDragging = false;
+        window.currentDraggingPreset = undefined;
+        return;
+      }
+      
+      // 如果是自动触发后的释放，不执行任何操作
+      if (isAutoTriggerRelease) {
+        return;
+      }
+      
+      // 获取当前图片的索引
+      const target = e.target.closest('.clickable-img');
+      if (!target) return;
+      const presetIndex = parseInt(target.dataset.index);
+      const preset = presets[presetIndex];
+      
+      if (preset.animationState.isPressed) {
+        // 清除自动触发计时器
+        if (pressAutoTriggerTimer) {
+          clearTimeout(pressAutoTriggerTimer);
+          pressAutoTriggerTimer = null;
+        }
+        preset.animationState.isPressed = false;
+        startReleaseAnimation(presetIndex);
+      }
+    }
+
+    // 按下自动触发的计时器
+    let pressAutoTriggerTimer = null;
+    // 标志：是否是自动触发后的松开操作
+    let isAutoTriggerRelease = false;
+
+    // 阻止click事件在自动触发后被触发
+    document.addEventListener('click', function(e) {
+      if (e.target.classList.contains('clickable-img') && pressAutoTriggerEnabled && isAutoTriggerRelease) {
+        e.preventDefault();
+        e.stopPropagation();
+        // 重置标志
+        isAutoTriggerRelease = false;
+      }
+    });
+
+    // 为默认图片添加事件监听器
+    const defaultImage = document.querySelector('.clickable-img');
+    if (defaultImage) {
+      defaultImage.addEventListener('mousedown', function(e) {
+        handleDown(e);
+      }, { passive: false });
+      defaultImage.addEventListener('touchstart', function(e) {
+        handleDown(e);
+      }, { passive: false });
+      defaultImage.addEventListener('mousemove', handleMove, { passive: false });
+      defaultImage.addEventListener('touchmove', handleMove, { passive: false });
+      defaultImage.addEventListener('dragstart', (e) => e.preventDefault());
+      defaultImage.addEventListener('mouseleave', handleLeave, { passive: true });
+    }
+    
+    // 全局事件监听器
+    document.addEventListener('mousemove', handleMove, { passive: false });
+    document.addEventListener('touchmove', handleMove, { passive: false });
+    document.addEventListener('mouseup', handleUp, { passive: true });
+    document.addEventListener('touchend', handleUp, { passive: true });
+    document.addEventListener('touchcancel', handleUp, { passive: true });
+    
+    // 锚点拖动事件监听器
+    document.addEventListener('mousemove', handleAnchorMove, { passive: false });
+    document.addEventListener('touchmove', handleAnchorMove, { passive: false });
+    document.addEventListener('mouseup', endAnchorDrag, { passive: true });
+    document.addEventListener('touchend', endAnchorDrag, { passive: true });
+    document.addEventListener('touchcancel', endAnchorDrag, { passive: true });
+    
+    document.addEventListener('mouseup', handleUp, { passive: true });
+    document.addEventListener('touchend', handleUp, { passive: true });
+    document.addEventListener('touchcancel', handleUp, { passive: true });
+
+    setTransform(scaleX, scaleY);
+    
+    // 初始化容器大小设置
+    const imageWrapper = document.querySelector('.image-wrapper');
+    const clickableImg = document.querySelector('.clickable-img');
+    if (imageWrapper) {
+      // 初始化宽度设置
+      const initialWidth = containerSettings.width;
+      const margin = (initialWidth - 100) / 2;
+      imageWrapper.style.marginLeft = `-${margin}%`;
+      imageWrapper.style.marginRight = `-${margin}%`;
+      imageWrapper.style.width = `${initialWidth}%`;
+      // 确保图片不会跟随容器变宽
+      if (clickableImg) {
+        clickableImg.style.width = '100%';
+        clickableImg.style.maxWidth = '460px';
+        clickableImg.style.margin = '0 auto';
+      }
+      
+      // 初始化高度设置
+      const initialHeight = containerSettings.height;
+      // 使用内联样式强制设置高度，确保优先级最高
+      imageWrapper.setAttribute('style', `
+        margin-left: -${margin}%;
+        margin-right: -${margin}%;
+        width: ${initialWidth}%;
+        height: ${initialHeight}vh;
+        background: #e3ecf3;
+        border-radius: 32px;
+        padding: 22px 22px 18px;
+        box-shadow: inset 0 2px 8px rgba(30, 50, 70, 0.1), 0 12px 22px -14px #1e3b4e;
+        margin-bottom: 28px;
+        position: relative;
+      `);
+    }
+    
+    // 初始化预设选择器
+    renderPresetSelector();
+    
+    // 初始化图片设置，确保边框样式被正确应用
+    updateImageSettings();
+  })();
+</script>
+</body>
+</html>
